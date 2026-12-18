@@ -29,6 +29,16 @@ public partial class DeviceCard : UserControl
         ToolTip.SetTip(CopyButton, $"Copy {device.Port}");
     }
 
+    public void SetRecent(bool recent)
+    {
+        CardSurface.Classes.Set("recent", recent);
+        if (Device is { } device)
+        {
+            var text = recent ? "● Just connected" : "● " + device.Status;
+            if (DeviceStatus.Text != text) DeviceStatus.Text = text;
+        }
+    }
+
     public void SetExpanded(bool expanded)
     {
         DetailsPanel.IsVisible = expanded;

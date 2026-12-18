@@ -1,0 +1,9 @@
+# Final functional development
+
+COM interface notifications use CM_Register_Notification before the initial inventory scan. Native callbacks only mark a pending signal; the UI timer checks the flag every 250 ms, scans asynchronously and performs a 1.5-second settling rescan. A 30-second reconciliation scan remains active; if registration fails, normal 3-second polling is used. Automatic refresh off suppresses both triggers; manual refresh still works. Notifications are unregistered on close. A snapshot difference, not the notification itself, confirms a connected port. Very brief connections can still be missed; physical RS232 peripherals may not produce interface events.
+
+The first snapshot is not highlighted. Newly observed present device/port pairs receive a 12-second green outline and Just connected text; disconnected and unmapped nodes are excluded. Filtering and card state are preserved. Activity remains session-only.
+
+Preferences are saved on normal close in %LOCALAPPDATA%/GTEX/POS Assistant/settings.json: filter, valid date boundaries, sort, automatic refresh, diagnostic sort, normal dimensions, maximized state. No device IDs, searches, or history. Window size is limited to the primary display working area at startup (minimum window size still applies); monitor position is not persisted. Corrupt settings fall back to defaults; write failures are traced. No administrator rights or network required for preferences.
+
+Validation: reopen with changed settings, verify corrupt JSON recovery, connect/disconnect spare COM hardware, verify live label or polling fallback, disable automatic refresh, manually refresh, reenable, verify no initial highlight and expiry/reconnect, verify APEX unaffected. Test on real Windows hardware before release. Reference: https://learn.microsoft.com/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_register_notification

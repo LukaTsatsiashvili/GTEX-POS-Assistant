@@ -137,4 +137,7 @@
     <Setter Property="Opacity" Value="0.55"/>
     <Setter Property="Cursor" Value="Arrow"/>
   </Style>
+  <Style Selector="Border.device-card.recent">
+    <Setter Property="BorderBrush" Value="{DynamicResource PosConnected}"/>
+  </Style>
 </Styles>

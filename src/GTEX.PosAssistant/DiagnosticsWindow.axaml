@@ -15,12 +15,13 @@
     <Grid Grid.Row="1" Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
       <StackPanel Spacing="5">
         <TextBlock Text="Device diagnostics" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock Text="Present USB, HID, serial, modem and printer nodes. No COM mapping does not by itself indicate a problem." Classes="muted" TextWrapping="Wrap"/>
+        <TextBlock Text="Present port-related peripherals. Windows may report several nodes for one physical device." Classes="muted" TextWrapping="Wrap"/>
+        <ui:PosCheckBox x:Name="IncludeUncertain" Content="Include built-in / uncertain connections" IsChecked="False"/>
       </StackPanel>
       <Grid Grid.Row="1" ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="8">
-        <ui:PosTextBox x:Name="Search" Watermark="Search devices or COM" AutomationProperties.Name="Search diagnostic devices"/>
+        <ui:PosTextBox x:Name="Search" Watermark="Search name, COM, HID or VID/PID" AutomationProperties.Name="Search diagnostic devices"/>
         <ui:PosComboBox x:Name="SortBox" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Sort diagnostic devices">
-          <ui:PosMenuItem Content="Last arrival ↓"/>
+          <ui:PosMenuItem Content="Recent / arrival ↓"/>
           <ui:PosMenuItem Content="Last arrival ↑"/>
           <ui:PosMenuItem Content="Device name"/>
           <ui:PosMenuItem Content="Issues first"/>
@@ -33,7 +34,13 @@
       <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="Cards" Spacing="8" Margin="0,0,14,0"/>
       </ScrollViewer>
-      <TextBlock x:Name="Status" Grid.Row="3" Text="Scanning…" Classes="muted" TextWrapping="Wrap"/>
+      <Border Grid.Row="3" Classes="panel" Padding="10,8">
+        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="5" ColumnSpacing="8">
+          <TextBlock x:Name="Activity" Grid.ColumnSpan="2" Classes="muted" TextWrapping="Wrap" MaxLines="3" Text="No changes observed in this session."/>
+          <TextBlock x:Name="Status" Grid.Row="1" Text="Scanning…" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <ui:PosCheckBox x:Name="AutoRefresh" Grid.Row="1" Grid.Column="1" Content="Auto refresh" IsChecked="True" VerticalAlignment="Center"/>
+        </Grid>
+      </Border>
     </Grid>
     <!-- Outline stays within the visible client area; it must not intercept resize or controls. -->
     <Border Grid.RowSpan="2" BorderBrush="{DynamicResource PosWindowOutline}" BorderThickness="1" IsHitTestVisible="False"/>

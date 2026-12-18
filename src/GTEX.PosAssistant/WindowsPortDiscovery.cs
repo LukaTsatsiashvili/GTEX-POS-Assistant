@@ -40,14 +40,16 @@ internal sealed class WindowsPortDiscovery
         return result.ToArray();
     }
 
-    // On-demand diagnostics are separate from normal COM scanning. All reads are local.
+    // Present-device topology is independent of the historical COM scan.
+    // Read exact-node registry port names only; never open a device handle for I/O.
+    private sealed record DiagnosticRaw(PeripheralNode Node, string Name, string? Port, uint? Problem,
+        DateTimeOffset? Arrival, DateTimeOffset? First, bool HidKeyboard);
+
     public DiagnosticDevice[] ScanDiagnostics()
     {
-        var mapped = Scan().Where(d => d.Present == true && d.Source == "Device registry")
-            .ToDictionary(d => d.Id, d => d.Port, StringComparer.OrdinalIgnoreCase);
         var set = SetupDiGetClassDevsAll(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, Present | 4);
         if (set == Invalid) throw new Win32Exception(Marshal.GetLastWin32Error());
-        var result = new List<DiagnosticDevice>();
+        var raw = new Dictionary<uint, DiagnosticRaw>();
         try
         {
             for (uint i = 0; ; i++)
@@ -60,22 +62,52 @@ internal sealed class WindowsPortDiscovery
                     throw new Win32Exception(error);
                 }
                 var buffer = new StringBuilder(1024);
-                if (!SetupDiGetDeviceInstanceIdW(set, ref info, buffer, (uint)buffer.Capacity, out _))
-                    continue; // Device may have been removed during enumeration.
+                if (!SetupDiGetDeviceInstanceIdW(set, ref info, buffer, (uint)buffer.Capacity, out _)) continue;
                 var id = buffer.ToString();
                 var cls = ReadText(set, ref info, 7) ?? "Unknown";
-                if (!DiagnosticDevice.IsCandidate(id, cls)) continue;
+                var node = new PeripheralNode(info.DevInst, CM_Get_Parent(out var parent, info.DevInst, 0) == 0 ? parent : null,
+                    id, cls, ReadDword(set, ref info, 15), ReadDword(set, ref info, 31));
                 var name = ReadText(set, ref info, 12) ?? ReadText(set, ref info, 0) ?? "Unknown device";
                 uint? problem = CM_Get_DevNode_Status(out var status, out var code, info.DevInst, 0) == 0
-                    ? (status & 0x400) != 0 ? (uint?)code : 0u
-                    : null;
-                mapped.TryGetValue(id, out var port);
-                // COM registry mapping is per device node, never inferred from a composite parent.
-                result.Add(new DiagnosticDevice(id, name, cls, port, problem, ReadDate(set, ref info, 102), ReadDate(set, ref info, 101)));
+                    ? (status & 0x400) != 0 ? (uint?)code : 0u : null;
+                string? port = null;
+                // PortName is read only for relevant classes / enumerators.
+                if (cls.Equals("Ports", StringComparison.OrdinalIgnoreCase) || cls.Equals("Modem", StringComparison.OrdinalIgnoreCase) ||
+                    id.StartsWith(@"USB\", StringComparison.OrdinalIgnoreCase) || id.StartsWith(@"FTDIBUS\", StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        var candidate = ReadPort(set, ref info);
+                        if (candidate is not null && Regex.IsMatch(candidate, @"^(COM|LPT)[1-9][0-9]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+                            port = candidate.ToUpperInvariant();
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+                }
+                raw[info.DevInst] = new(node, name, port, problem, ReadDate(set, ref info, 102), ReadDate(set, ref info, 101),
+                    IsHidKeyboard(set, ref info));
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
-        return result.ToArray();
+        var topology = raw.ToDictionary(p => p.Key, p => p.Value.Node);
+        var result = new Dictionary<string, DiagnosticDevice>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in raw.Values)
+        {
+            var connection = PeripheralTopology.Resolve(row.Node, topology, row.Port);
+            if (connection is null) continue;
+            result[row.Node.Id] = new DiagnosticDevice(row.Node.Id, row.Name, row.Node.DeviceClass, row.Port,
+                row.Problem, row.Arrival, row.First, row.HidKeyboard, connection);
+        }
+        return result.Values.ToArray();
+    }
+
+    [DllImport("cfgmgr32.dll", ExactSpelling = true)]
+    private static extern uint CM_Get_Parent(out uint parent, uint child, uint flags);
+
+    private static uint? ReadDword(IntPtr set, ref DeviceInfo info, uint property)
+    {
+        var bytes = new byte[4];
+        return SetupDiGetDeviceRegistryPropertyW(set, ref info, property, out var type, bytes, 4, out var size)
+            && type == 4 && size == 4 ? BitConverter.ToUInt32(bytes) : null;
     }
 
     [DllImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", ExactSpelling = true, SetLastError = true)]
@@ -146,6 +178,17 @@ internal sealed class WindowsPortDiscovery
         return SetupDiGetDeviceRegistryPropertyW(set, ref info, property, out var type, buffer, (uint)buffer.Length, out var size)
             && type == 1 && size <= buffer.Length
             ? Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0') : null;
+    }
+
+    // SPDRP_HARDWAREID is REG_MULTI_SZ. Read metadata only; never open HID input handles.
+    private static bool IsHidKeyboard(IntPtr set, ref DeviceInfo info)
+    {
+        var buffer = new byte[8192];
+        if (!SetupDiGetDeviceRegistryPropertyW(set, ref info, 1, out var type, buffer, (uint)buffer.Length, out var size)
+            || type != 7 || size > buffer.Length || size % 2 != 0) return false;
+        return Encoding.Unicode.GetString(buffer, 0, (int)size).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Any(id => id.Equals("HID_DEVICE_SYSTEM_KEYBOARD", StringComparison.OrdinalIgnoreCase) ||
+                       id.Equals("HID_DEVICE_UP:0001_U:0006", StringComparison.OrdinalIgnoreCase));
     }
 
     private static DateTimeOffset? ReadDate(IntPtr set, ref DeviceInfo info, uint pid)
