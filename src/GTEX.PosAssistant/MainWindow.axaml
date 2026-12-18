@@ -5,15 +5,8 @@
         ExtendClientAreaChromeHints="NoChrome" ExtendClientAreaTitleBarHeightHint="0" CanResize="True">
   <Grid x:Name="ShellLayout" RowDefinitions="Auto,*">
     <ui:PosTitleBar/>
-  <Grid Grid.Row="1" Margin="24,20" MaxWidth="1120" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
-    <Grid ColumnDefinitions="*,Auto">
-      <StackPanel Spacing="4">
-        <TextBlock Text="COM ports" FontSize="25" FontWeight="SemiBold"/>
-        <TextBlock Text="COM port discovery • Read-only Windows utility" Classes="muted"/>
-      </StackPanel>
-      <ui:PosButton x:Name="RefreshButton" Grid.Column="1" Content="Refresh" VerticalAlignment="Center"/>
-    </Grid>
-    <Border Grid.Row="1" Classes="panel" Padding="14,10">
+  <Grid Grid.Row="1" Margin="24,20" MaxWidth="1120" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+    <Border Grid.Row="0" Classes="panel" Padding="14,10">
       <Grid ColumnDefinitions="*,*,*,*">
         <StackPanel Spacing="3">
           <TextBlock Text="Connected" Classes="muted"/>
@@ -33,7 +26,7 @@
         </StackPanel>
       </Grid>
     </Border>
-    <Grid Grid.Row="2" ColumnDefinitions="*,190,155" ColumnSpacing="8">
+    <Grid Grid.Row="1" ColumnDefinitions="*,190,155,Auto" ColumnSpacing="8">
       <ui:PosTextBox x:Name="SearchBox" Watermark="Search device or COM port" AutomationProperties.Name="Search devices"/>
       <ui:PosComboBox x:Name="FilterBox" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Filter devices">
         <ui:PosMenuItem Content="Connected / OS listed"/>
@@ -48,8 +41,9 @@
         <ui:PosMenuItem Content="COM number"/>
         <ui:PosMenuItem Content="Device name"/>
       </ui:PosComboBox>
+      <ui:PosButton x:Name="RefreshButton" Grid.Column="3" Content="Refresh" VerticalAlignment="Center"/>
     </Grid>
-    <Grid Grid.Row="3">
+    <Grid Grid.Row="2">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="DeviceList" Spacing="8" Margin="0,0,8,0"/>
       </ScrollViewer>
@@ -59,7 +53,7 @@
         <ui:PosButton x:Name="ShowAllButton" Content="Show all devices" IsVisible="False" HorizontalAlignment="Center"/>
       </StackPanel>
     </Grid>
-    <Border Grid.Row="4" Classes="panel" Padding="12,10">
+    <Border Grid.Row="3" Classes="panel" Padding="12,10">
       <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="5">
         <TextBlock x:Name="Activity" Classes="muted" TextWrapping="Wrap" MaxLines="3" Grid.ColumnSpan="2"/>
         <TextBlock x:Name="Status" Grid.Row="1" Text="Starting…" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"/>
