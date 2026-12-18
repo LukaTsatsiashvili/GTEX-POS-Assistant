@@ -2,8 +2,10 @@ namespace GTEX.PosAssistant.Core;
 
 public sealed record PortDevice(string Id, string Port, string Name, bool? Present,
     bool OsListed, DateTimeOffset? FirstInstall, DateTimeOffset? LastArrival,
-    DateTimeOffset? LastInstall, DateTimeOffset? LastRemoval, string Source)
+    DateTimeOffset? LastInstall, DateTimeOffset? LastRemoval, string Source, HardwareMetadata? Hardware = null, DeviceIdentity? Identity = null)
 {
+    public IdentificationTarget Target => new(Id, Name, Port, Hardware);
+    public string DisplayName => Identity?.Name ?? Name;
     public string Status => Present switch { true => "Connected", false => "Disconnected", _ => "OS listed / unmapped" };
     public string FirstInstallText => Format(FirstInstall);
     public string LastArrivalText => Format(LastArrival);
@@ -33,7 +35,9 @@ public static class PortQuery
         });
         if (!string.IsNullOrWhiteSpace(search))
             rows = rows.Where(d => d.Port.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+                d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || d.DisplayName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                (d.Identity?.Label.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (d.Hardware?.UsbIdentity(d.Id)?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false));
         static long Number(PortDevice d) => long.TryParse(d.Port.AsSpan(3), out var n) ? n : long.MaxValue;
         var ordered = sort switch {
             PortSort.FirstInstall => rows.OrderByDescending(d => d.FirstInstall).ThenBy(Number),

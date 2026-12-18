@@ -75,6 +75,7 @@
         <TextBlock x:Name="Status" Grid.Row="1" Text="Starting…" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"/>
         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="10">
           <ui:PosCheckBox x:Name="AutoRefresh" Content="Auto refresh" IsChecked="True"/>
+          <ui:PosButton x:Name="IdentifyButton" Classes="compact" Content="Identify device"/>
           <ui:PosButton x:Name="DiagnosticsButton" Classes="compact" Content="Diagnostics"/>
         </StackPanel>
       </Grid>

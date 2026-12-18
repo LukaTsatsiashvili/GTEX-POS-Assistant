@@ -8,6 +8,7 @@ namespace GTEX.PosAssistant;
 public partial class DiagnosticsWindow : Window
 {
     private readonly WindowsPortDiscovery _discovery = new();
+    private readonly DeviceCatalog _catalog;
     private readonly WindowsDeviceNotifications _notifications = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DiagnosticActivity _changes = new();
@@ -22,9 +23,11 @@ public partial class DiagnosticsWindow : Window
     public DiagnosticSort SelectedSort => (DiagnosticSort)Math.Max(0, SortBox.SelectedIndex);
     public bool AutomaticRefresh => AutoRefresh.IsChecked == true;
     public DiagnosticsWindow() : this(DiagnosticSort.LastArrivalNewest, true) { }
-    public DiagnosticsWindow(DiagnosticSort sort, bool automaticRefresh = true)
+    public DiagnosticsWindow(DiagnosticSort sort, bool automaticRefresh = true, DeviceCatalog? catalog = null)
     {
         InitializeComponent();
+        _catalog = catalog ?? new DeviceCatalog(DeviceCatalog.DefaultPath);
+        IdentifyButton.Click += async (_, _) => await Identify(null);
         SortBox.SelectedIndex = (int)sort;
         AutoRefresh.IsChecked = automaticRefresh;
         Shell.Margin = OffScreenMargin;
@@ -88,7 +91,8 @@ public partial class DiagnosticsWindow : Window
         if (!_scanned) Status.Text = "Scanning…";
         try
         {
-            var next = await Task.Run(_discovery.ScanDiagnostics);
+            var raw = await Task.Run(_discovery.ScanDiagnostics);
+            var next = raw.Select(d => d with { Identity = _catalog.Resolve(d.Target) }).ToArray();
             if (_closed) return;
             if (_scanned)
                 foreach (var change in _changes.Observe(_devices, next, DateTimeOffset.UtcNow))
@@ -111,6 +115,16 @@ public partial class DiagnosticsWindow : Window
         }
     }
 
+    private async Task Identify(IdentificationTarget? target)
+    {
+        var dialog = new IdentifyDeviceWindow(_catalog, () => _discovery.ScanDiagnostics().Select(d => d.Target).ToArray(), target);
+        await dialog.ShowDialog(this);
+        if (dialog.Changed)
+        {
+            _devices = _devices.Select(d => d with { Identity = _catalog.Resolve(d.Target) }).ToArray();
+            Apply();
+        }
+    }
     private void Apply()
     {
         var scoped = _devices.Where(d => IncludeUncertain.IsChecked == true || d.Connection?.LikelyExternal == true ||
@@ -127,6 +141,7 @@ public partial class DiagnosticsWindow : Window
             if (!_cards.TryGetValue(device.Id, out var card))
             {
                 card = new DiagnosticCard();
+                card.IdentifyRequested += async (sender, _) => { if (sender is DiagnosticCard { Device: { } current }) await Identify(current.Target); };
                 _cards.Add(device.Id, card);
             }
             if (card.Device != device) card.SetDevice(device);

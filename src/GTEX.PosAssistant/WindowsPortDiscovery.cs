@@ -19,7 +19,7 @@ internal sealed class WindowsPortDiscovery
     private static readonly Regex NamePattern = new(@"\((COM[1-9][0-9]*)\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private sealed record Raw(string Id, string Port, string Name, DateTimeOffset? First,
-        DateTimeOffset? Arrival, DateTimeOffset? Install, DateTimeOffset? Removal, string Source);
+        DateTimeOffset? Arrival, DateTimeOffset? Install, DateTimeOffset? Removal, string Source, HardwareMetadata Hardware);
 
     public PortDevice[] Scan()
     {
@@ -33,7 +33,7 @@ internal sealed class WindowsPortDiscovery
             present[row.Id] = row;
         foreach (var row in present.Values) all[row.Id] = row;
         var result = all.Values.Select(r => new PortDevice(r.Id, r.Port, r.Name,
-            present.ContainsKey(r.Id), listed.Contains(r.Port), r.First, r.Arrival, r.Install, r.Removal, r.Source)).ToList();
+            present.ContainsKey(r.Id), listed.Contains(r.Port), r.First, r.Arrival, r.Install, r.Removal, r.Source, r.Hardware)).ToList();
         var mapped = result.Where(r => r.Present == true).Select(r => r.Port).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var port in listed.Where(p => !mapped.Contains(p)))
             result.Add(new PortDevice("os:" + port, port, "Unmapped serial port", null, true, null, null, null, null, "OS registry"));
@@ -43,7 +43,7 @@ internal sealed class WindowsPortDiscovery
     // Present-device topology is independent of the historical COM scan.
     // Read exact-node registry port names only; never open a device handle for I/O.
     private sealed record DiagnosticRaw(PeripheralNode Node, string Name, string? Port, uint? Problem,
-        DateTimeOffset? Arrival, DateTimeOffset? First, bool HidKeyboard);
+        DateTimeOffset? Arrival, DateTimeOffset? First, bool HidKeyboard, HardwareMetadata Hardware);
 
     public DiagnosticDevice[] ScanDiagnostics()
     {
@@ -84,7 +84,7 @@ internal sealed class WindowsPortDiscovery
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
                 }
                 raw[info.DevInst] = new(node, name, port, problem, ReadDate(set, ref info, 102), ReadDate(set, ref info, 101),
-                    IsHidKeyboard(set, ref info));
+                    IsHidKeyboard(set, ref info), ReadHardware(set, ref info, id));
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
@@ -95,7 +95,7 @@ internal sealed class WindowsPortDiscovery
             var connection = PeripheralTopology.Resolve(row.Node, topology, row.Port);
             if (connection is null) continue;
             result[row.Node.Id] = new DiagnosticDevice(row.Node.Id, row.Name, row.Node.DeviceClass, row.Port,
-                row.Problem, row.Arrival, row.First, row.HidKeyboard, connection);
+                row.Problem, row.Arrival, row.First, row.HidKeyboard, connection, row.Hardware);
         }
         return result.Values.ToArray();
     }
@@ -157,7 +157,7 @@ internal sealed class WindowsPortDiscovery
                 if (!ComPattern.IsMatch(port)) continue;
                 yield return new Raw(id.ToString(), port.ToUpperInvariant(), name,
                     ReadDate(set, ref info, 101), ReadDate(set, ref info, 102),
-                    ReadDate(set, ref info, 100), ReadDate(set, ref info, 103), source);
+                    ReadDate(set, ref info, 100), ReadDate(set, ref info, 103), source, ReadHardware(set, ref info, id.ToString()));
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
@@ -179,6 +179,49 @@ internal sealed class WindowsPortDiscovery
             && type == 1 && size <= buffer.Length
             ? Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0') : null;
     }
+
+    private static HardwareMetadata ReadHardware(IntPtr set, ref DeviceInfo info, string id)
+    {
+        var bus = ReadPropertyString(set, ref info, new Guid("540b947e-8b40-45bc-a8a2-6a0b894cbda2"), 4);
+        var key = new PropertyKey { Format = new Guid("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"), Id = 2 };
+        var bytes = new byte[16];
+        string? container = null;
+        if (SetupDiGetDevicePropertyW(set, ref info, ref key, out var type, bytes, 16, out var length, 0) &&
+            type == 13 && length == 16 && new Guid(bytes) != Guid.Empty)
+            container = new Guid(bytes).ToString();
+        string? parentId = null;
+        if (CM_Get_Parent(out var parent, info.DevInst, 0) == 0)
+        {
+            var buffer = new StringBuilder(1024);
+            if (CM_Get_Device_IDW(parent, buffer, (uint)buffer.Capacity, 0) == 0) parentId = buffer.ToString();
+        }
+        string? serial = null;
+        // USB instance suffix is a serial candidate only when Windows marks it globally unique and this is not an interface node.
+        var segments = id.Split('\\');
+        if (segments.Length == 3 && segments[0].Equals("USB", StringComparison.OrdinalIgnoreCase) &&
+            segments[1].StartsWith("VID_", StringComparison.OrdinalIgnoreCase) &&
+            !segments[1].Contains("&MI_", StringComparison.OrdinalIgnoreCase) &&
+            (ReadDword(set,ref info,15).GetValueOrDefault() & 0x10) != 0 && !segments[2].Contains('&'))
+            serial = segments[2];
+        return new(ReadText(set,ref info,11), ReadMulti(set,ref info,1), bus, ReadText(set,ref info,7),
+            container, ReadMulti(set,ref info,35), parentId, serial);
+    }
+    private static string? ReadMulti(IntPtr set, ref DeviceInfo info, uint property)
+    {
+        var buffer = new byte[8192];
+        return SetupDiGetDeviceRegistryPropertyW(set,ref info,property,out var type,buffer,(uint)buffer.Length,out var size) &&
+            type == 7 && size <= buffer.Length && size % 2 == 0 ?
+            string.Join(" | ",Encoding.Unicode.GetString(buffer,0,(int)size).Split('\0',StringSplitOptions.RemoveEmptyEntries)) : null;
+    }
+    private static string? ReadPropertyString(IntPtr set, ref DeviceInfo info, Guid format, uint pid)
+    {
+        var key = new PropertyKey { Format=format, Id=pid };
+        var buffer = new byte[4096];
+        return SetupDiGetDevicePropertyW(set,ref info,ref key,out var type,buffer,(uint)buffer.Length,out var size,0) &&
+            type == 18 && size <= buffer.Length && size % 2 == 0 ? Encoding.Unicode.GetString(buffer,0,(int)size).TrimEnd('\0') : null;
+    }
+    [DllImport("cfgmgr32.dll", ExactSpelling=true, CharSet=CharSet.Unicode)]
+    private static extern uint CM_Get_Device_IDW(uint devInst, StringBuilder buffer, uint length, uint flags);
 
     // SPDRP_HARDWAREID is REG_MULTI_SZ. Read metadata only; never open HID input handles.
     private static bool IsHidKeyboard(IntPtr set, ref DeviceInfo info)
