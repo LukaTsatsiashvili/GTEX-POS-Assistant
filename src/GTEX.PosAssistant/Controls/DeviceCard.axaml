@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:GTEX.PosAssistant.Controls" x:Class="GTEX.PosAssistant.Controls.DeviceCard">
+  <Border Classes="panel device-card" Padding="14,12">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="44,*,Auto,Auto" ColumnSpacing="12">
+        <Border Background="{DynamicResource PosInset}" CornerRadius="8" Width="44" Height="44" VerticalAlignment="Center">
+          <PathIcon Width="23" Height="23" Foreground="{DynamicResource PosText}"
+                    Data="M11,2 L8,5 H10 V13 L6,9 V7 H3 V10 H5 L10,15 V18 A3,3 0 1 0 12,18 V12 L17,8 H20 V4 H16 V7 L12,10 V5 H14 Z"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+          <TextBlock x:Name="DeviceName" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DeviceDates" Classes="muted" TextWrapping="Wrap"/>
+          <TextBlock x:Name="DeviceStatus" Classes="muted"/>
+        </StackPanel>
+        <TextBlock x:Name="PortName" Grid.Column="2" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <ui:PosButton x:Name="CopyButton" Grid.Column="3" Classes="icon" VerticalAlignment="Center"
+                      ToolTip.Tip="Copy COM port" AutomationProperties.Name="Copy COM port">
+          <PathIcon Width="17" Height="17" Data="M8,3 H19 V14 H16 V6 H8 Z M5,7 H15 V20 H5 Z M7,9 V18 H13 V9 Z" Foreground="{DynamicResource PosText}"/>
+        </ui:PosButton>
+      </Grid>
+      <ui:PosButton x:Name="DetailsButton" Classes="compact" HorizontalAlignment="Left" Content="Details"/>
+      <Border x:Name="DetailsPanel" IsVisible="False" Background="{DynamicResource PosInset}" CornerRadius="6" Padding="10">
+        <TextBlock x:Name="DetailsText" Classes="muted" TextWrapping="Wrap"/>
+      </Border>
+    </StackPanel>
+  </Border>
+</UserControl>

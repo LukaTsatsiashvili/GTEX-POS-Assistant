@@ -1,0 +1,140 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource PosCanvas}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+    <Setter Property="FontFamily" Value="Segoe UI"/>
+    <Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style Selector="Button.pos">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.pos:pointerover:not(:disabled):not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PosHover}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosHoverBorder}"/>
+  </Style>
+  <Style Selector="Button.pos:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource PosPressed}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+  </Style>
+  <Style Selector="Button.pos:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource PosFocus}"/>
+  </Style>
+  <Style Selector="Button.pos:disabled">
+    <Setter Property="Opacity" Value="0.55"/>
+  </Style>
+  <Style Selector="Button.pos.compact">
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="Padding" Value="9,4"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Button.pos.icon">
+    <Setter Property="MinWidth" Value="36"/>
+    <Setter Property="Padding" Value="8"/>
+  </Style>
+  <Style Selector="ComboBox.pos">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosBorder}"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="10,5"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="MaxDropDownHeight" Value="320"/>
+  </Style>
+  <Style Selector="ComboBoxItem.pos">
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+    <Setter Property="Padding" Value="10,7"/>
+    <Setter Property="MinHeight" Value="34"/>
+  </Style>
+  <Style Selector="TextBox.pos">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosBorder}"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="CheckBox.pos">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="TextBlock.muted">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="TextBlock.connected">
+    <Setter Property="Foreground" Value="{DynamicResource PosConnected}"/>
+  </Style>
+  <Style Selector="TextBlock.warning">
+    <Setter Property="Foreground" Value="{DynamicResource PosWarning}"/>
+  </Style>
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="9"/>
+  </Style>
+  <!-- Pointer behavior is centralized; text editing retains its I-beam. -->
+  <Style Selector="Button.pos:not(:disabled)">
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="CheckBox.pos:not(:disabled)">
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.pos:disabled">
+    <Setter Property="Cursor" Value="Arrow"/>
+  </Style>
+  <Style Selector="CheckBox.pos:disabled">
+    <Setter Property="Cursor" Value="Arrow"/>
+    <Setter Property="Opacity" Value="0.55"/>
+  </Style>
+  <Style Selector="CheckBox.pos:pointerover:not(:disabled)">
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+  </Style>
+  <Style Selector="Button.pos:pointerover:focus-visible:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource PosFocus}"/>
+  </Style>
+  <Style Selector="TextBox.pos">
+    <Setter Property="Cursor" Value="Ibeam"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource PosText}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource PosSelection}"/>
+  </Style>
+  <Style Selector="TextBox.pos /template/ Border#PART_BorderElement">
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
+  </Style>
+  <Style Selector="TextBox.pos:pointerover:not(:focus):not(:disabled) /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosHoverBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="TextBox.pos:focus:not(:disabled) /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosFocus}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="TextBox.pos:not(:disabled) /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+  </Style>
+  <Style Selector="TextBox.pos:pointerover:not(:disabled) /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+  </Style>
+  <Style Selector="TextBox.pos:focus:not(:disabled) /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+  </Style>
+  <Style Selector="TextBox.pos:disabled">
+    <Setter Property="Opacity" Value="0.55"/>
+    <Setter Property="Cursor" Value="Arrow"/>
+  </Style>
+</Styles>
