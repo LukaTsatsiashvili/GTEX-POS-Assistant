@@ -1,0 +1,21 @@
+name: Desktop CI
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, feature/desktop-mvp]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Core query checks
+        run: dotnet run --project tests/GTEX.PosAssistant.Tests/GTEX.PosAssistant.Tests.csproj -c Release
+      - name: Desktop build
+        run: dotnet build src/GTEX.PosAssistant/GTEX.PosAssistant.csproj -c Release
