@@ -5,7 +5,7 @@
         ExtendClientAreaChromeHints="NoChrome" ExtendClientAreaTitleBarHeightHint="0" CanResize="True">
   <Grid x:Name="ShellLayout" RowDefinitions="Auto,*">
     <ui:PosTitleBar/>
-  <Grid Grid.Row="1" Margin="24,20" MaxWidth="1120" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+  <Grid Grid.Row="1" Margin="24,20" HorizontalAlignment="Stretch" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
     <Border Grid.Row="0" Classes="panel" Padding="14,10">
       <Grid ColumnDefinitions="*,*,*,*">
         <StackPanel Spacing="3">
@@ -26,7 +26,7 @@
         </StackPanel>
       </Grid>
     </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="*,190,155,Auto" ColumnSpacing="8">
+    <Grid Grid.Row="1" ColumnDefinitions="*,190,190,Auto" ColumnSpacing="8">
       <ui:PosTextBox x:Name="SearchBox" Watermark="Search device or COM port" AutomationProperties.Name="Search devices"/>
       <ui:PosComboBox x:Name="FilterBox" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Filter devices">
         <ui:PosMenuItem Content="Connected / OS listed"/>
@@ -34,16 +34,32 @@
         <ui:PosMenuItem Content="Arrived today"/>
         <ui:PosMenuItem Content="All devices"/>
         <ui:PosMenuItem Content="Disconnected"/>
+        <ui:PosMenuItem Content="Installed date range"/>
+        <ui:PosMenuItem Content="Arrival date range"/>
       </ui:PosComboBox>
       <ui:PosComboBox x:Name="SortBox" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="Sort devices">
-        <ui:PosMenuItem Content="First installed"/>
-        <ui:PosMenuItem Content="Last arrival"/>
+        <ui:PosMenuItem Content="First installed ↓"/>
+        <ui:PosMenuItem Content="Last arrival ↓"/>
         <ui:PosMenuItem Content="COM number"/>
         <ui:PosMenuItem Content="Device name"/>
+        <ui:PosMenuItem Content="First installed ↑"/>
+        <ui:PosMenuItem Content="Last arrival ↑"/>
       </ui:PosComboBox>
       <ui:PosButton x:Name="RefreshButton" Grid.Column="3" Content="Refresh" VerticalAlignment="Center"/>
     </Grid>
-    <Grid Grid.Row="2">
+    <Border x:Name="DateRangePanel" Grid.Row="2" Classes="panel" Padding="12,10" IsVisible="False">
+      <StackPanel Spacing="5">
+        <Grid ColumnDefinitions="Auto,*,Auto,*,Auto" ColumnSpacing="8">
+          <TextBlock Text="From" VerticalAlignment="Center" Classes="muted"/>
+          <ui:PosTextBox x:Name="FromDate" Grid.Column="1" Watermark="DD.MM.YYYY" AutomationProperties.Name="From date"/>
+          <TextBlock Grid.Column="2" Text="To" VerticalAlignment="Center" Classes="muted"/>
+          <ui:PosTextBox x:Name="ToDate" Grid.Column="3" Watermark="DD.MM.YYYY" AutomationProperties.Name="To date"/>
+          <ui:PosButton x:Name="ResetDates" Grid.Column="4" Content="Clear"/>
+        </Grid>
+        <TextBlock x:Name="DateHint" Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+    <Grid Grid.Row="3">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="DeviceList" Spacing="8" Margin="0,0,8,0"/>
       </ScrollViewer>
@@ -53,11 +69,14 @@
         <ui:PosButton x:Name="ShowAllButton" Content="Show all devices" IsVisible="False" HorizontalAlignment="Center"/>
       </StackPanel>
     </Grid>
-    <Border Grid.Row="3" Classes="panel" Padding="12,10">
+    <Border Grid.Row="4" Classes="panel" Padding="12,10">
       <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="5">
         <TextBlock x:Name="Activity" Classes="muted" TextWrapping="Wrap" MaxLines="3" Grid.ColumnSpan="2"/>
         <TextBlock x:Name="Status" Grid.Row="1" Text="Starting…" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"/>
-        <ui:PosCheckBox x:Name="AutoRefresh" Grid.Row="1" Grid.Column="1" Content="Auto refresh (3 s)" IsChecked="True"/>
+        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="10">
+          <ui:PosCheckBox x:Name="AutoRefresh" Content="Auto refresh (3 s)" IsChecked="True"/>
+          <ui:PosButton x:Name="DiagnosticsButton" Classes="compact" Content="Diagnostics"/>
+        </StackPanel>
       </Grid>
     </Border>
   </Grid>

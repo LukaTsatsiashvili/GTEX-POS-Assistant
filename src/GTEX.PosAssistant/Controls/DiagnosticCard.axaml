@@ -1,0 +1,18 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="GTEX.PosAssistant.Controls.DiagnosticCard">
+  <Border Classes="panel" Padding="14,12">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <StackPanel Spacing="5">
+        <TextBlock x:Name="DeviceName" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+        <TextBlock x:Name="DeviceClass" Classes="muted" TextWrapping="Wrap"/>
+        <TextBlock x:Name="DeviceStatus" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Guidance" Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" MinWidth="230">
+        <TextBlock x:Name="Mapping" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Right"/>
+        <TextBlock x:Name="Arrival" Classes="muted" TextAlignment="Right" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Installed" Classes="muted" TextAlignment="Right" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

@@ -17,6 +17,7 @@ public partial class PosTitleBar : UserControl
         _window = TopLevel.GetTopLevel(this) as Window;
         if (_window is null) return;
         _window.PropertyChanged += OnWindowPropertyChanged;
+        CaptionText.Text = _window.Title;
         UpdateButtons();
     }
 
@@ -29,6 +30,8 @@ public partial class PosTitleBar : UserControl
 
     private void OnWindowPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
+        if (e.Property == Window.TitleProperty && _window is not null)
+            CaptionText.Text = _window.Title;
         if (e.Property == Window.WindowStateProperty || e.Property == Window.CanMaximizeProperty ||
             e.Property == Window.CanMinimizeProperty) UpdateButtons();
     }

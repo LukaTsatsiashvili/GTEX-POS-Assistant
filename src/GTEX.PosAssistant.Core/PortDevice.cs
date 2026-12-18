@@ -12,13 +12,13 @@ public sealed record PortDevice(string Id, string Port, string Name, bool? Prese
     private static string Format(DateTimeOffset? value) => value?.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss") ?? "Unknown";
 }
 
-public enum PortFilter { Connected, TodayInstalled, TodayArrived, All, Disconnected }
-public enum PortSort { FirstInstall, LastArrival, Port, Name }
+public enum PortFilter { Connected, TodayInstalled, TodayArrived, All, Disconnected, InstalledRange, ArrivedRange }
+public enum PortSort { FirstInstall, LastArrival, Port, Name, FirstInstallOldest, LastArrivalOldest }
 
 public static class PortQuery
 {
     public static PortDevice[] Apply(IEnumerable<PortDevice> devices, PortFilter filter,
-        PortSort sort, string? search, DateOnly today, TimeZoneInfo zone)
+        PortSort sort, string? search, DateOnly today, TimeZoneInfo zone, PortDateRange? range = null)
     {
         bool IsToday(DateTimeOffset? date) => date.HasValue &&
             DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(date.Value, zone).DateTime) == today;
@@ -27,6 +27,8 @@ public static class PortQuery
             PortFilter.TodayInstalled => IsToday(d.FirstInstall),
             PortFilter.TodayArrived => IsToday(d.LastArrival),
             PortFilter.Disconnected => d.Present == false,
+            PortFilter.InstalledRange => range is not null && range.Contains(d.FirstInstall, zone),
+            PortFilter.ArrivedRange => range is not null && range.Contains(d.LastArrival, zone),
             _ => true
         });
         if (!string.IsNullOrWhiteSpace(search))
@@ -36,6 +38,8 @@ public static class PortQuery
         var ordered = sort switch {
             PortSort.FirstInstall => rows.OrderByDescending(d => d.FirstInstall).ThenBy(Number),
             PortSort.LastArrival => rows.OrderByDescending(d => d.LastArrival).ThenBy(Number),
+            PortSort.FirstInstallOldest => rows.OrderBy(d => !d.FirstInstall.HasValue).ThenBy(d => d.FirstInstall).ThenBy(Number),
+            PortSort.LastArrivalOldest => rows.OrderBy(d => !d.LastArrival.HasValue).ThenBy(d => d.LastArrival).ThenBy(Number),
             PortSort.Name => rows.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ThenBy(Number),
             _ => rows.OrderBy(Number).ThenBy(d => d.Port, StringComparer.OrdinalIgnoreCase)
         };

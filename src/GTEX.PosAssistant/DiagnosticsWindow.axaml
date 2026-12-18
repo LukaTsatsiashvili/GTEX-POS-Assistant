@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:GTEX.PosAssistant.Controls" x:Class="GTEX.PosAssistant.DiagnosticsWindow"
+        Title="GTEX POS Diagnostics" Width="850" Height="620" MinWidth="650" MinHeight="440"
+        WindowStartupLocation="CenterOwner" SystemDecorations="Full" ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome" ExtendClientAreaTitleBarHeightHint="0" CanResize="True">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://GTEX.PosAssistant/Themes/DiagnosticsTokens.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Grid x:Name="Shell" RowDefinitions="Auto,*" Background="{DynamicResource PosCanvas}">
+    <ui:PosTitleBar/>
+    <Grid Grid.Row="1" Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+      <StackPanel Spacing="5">
+        <TextBlock Text="Device diagnostics" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="Present USB, HID, serial, modem and printer nodes. No COM mapping does not by itself indicate a problem." Classes="muted" TextWrapping="Wrap"/>
+      </StackPanel>
+      <Grid Grid.Row="1" ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="8">
+        <ui:PosTextBox x:Name="Search" Watermark="Search devices or COM" AutomationProperties.Name="Search diagnostic devices"/>
+        <ui:PosComboBox x:Name="SortBox" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Sort diagnostic devices">
+          <ui:PosMenuItem Content="Last arrival ↓"/>
+          <ui:PosMenuItem Content="Last arrival ↑"/>
+          <ui:PosMenuItem Content="Device name"/>
+          <ui:PosMenuItem Content="Issues first"/>
+          <ui:PosMenuItem Content="First installed ↓"/>
+          <ui:PosMenuItem Content="First installed ↑"/>
+        </ui:PosComboBox>
+        <ui:PosCheckBox x:Name="IssuesOnly" Grid.Column="2" Content="Issues only" VerticalAlignment="Center"/>
+        <ui:PosButton x:Name="RefreshButton" Grid.Column="3" Content="Refresh"/>
+      </Grid>
+      <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Cards" Spacing="8" Margin="0,0,14,0"/>
+      </ScrollViewer>
+      <TextBlock x:Name="Status" Grid.Row="3" Text="Scanning…" Classes="muted" TextWrapping="Wrap"/>
+    </Grid>
+    <!-- Outline stays within the visible client area; it must not intercept resize or controls. -->
+    <Border Grid.RowSpan="2" BorderBrush="{DynamicResource PosWindowOutline}" BorderThickness="1" IsHitTestVisible="False"/>
+  </Grid>
+</Window>

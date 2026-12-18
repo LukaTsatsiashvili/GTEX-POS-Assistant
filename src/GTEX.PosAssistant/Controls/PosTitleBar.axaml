@@ -6,7 +6,7 @@
         <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center" IsHitTestVisible="False">
           <PathIcon Width="16" Height="16" Foreground="{DynamicResource PosMuted}"
                     Data="M11,2 L8,5 H10 V13 L6,9 V7 H3 V10 H5 L10,15 V18 A3,3 0 1 0 12,18 V12 L17,8 H20 V4 H16 V7 L12,10 V5 H14 Z"/>
-          <TextBlock Text="GTEX POS Assistant" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock x:Name="CaptionText" Text="GTEX POS Assistant" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
       </Border>
       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center">
