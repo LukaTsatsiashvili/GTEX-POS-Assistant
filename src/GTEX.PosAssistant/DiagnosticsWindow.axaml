@@ -3,7 +3,14 @@
         Title="GTEX POS Diagnostics" Width="850" Height="620" MinWidth="650" MinHeight="440"
         WindowStartupLocation="CenterOwner" SystemDecorations="Full" ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaChromeHints="NoChrome" ExtendClientAreaTitleBarHeightHint="0" CanResize="True">
-  <Grid x:Name="Shell" RowDefinitions="Auto,*">
+  <Window.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://GTEX.PosAssistant/Themes/DiagnosticsTokens.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Grid x:Name="Shell" RowDefinitions="Auto,*" Background="{DynamicResource PosCanvas}">
     <ui:PosTitleBar/>
     <Grid Grid.Row="1" Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
       <StackPanel Spacing="5">
@@ -28,5 +35,7 @@
       </ScrollViewer>
       <TextBlock x:Name="Status" Grid.Row="3" Text="Scanning…" Classes="muted" TextWrapping="Wrap"/>
     </Grid>
+    <!-- Outline stays within the visible client area; it must not intercept resize or controls. -->
+    <Border Grid.RowSpan="2" BorderBrush="{DynamicResource PosWindowOutline}" BorderThickness="1" IsHitTestVisible="False"/>
   </Grid>
 </Window>

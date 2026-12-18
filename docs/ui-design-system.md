@@ -30,3 +30,7 @@ Inspired by the KiabiShip shared UI approach and approved dark device-card refer
 - Shared PosTitleBar mirrors the owning Window.Title (including changes), so diagnostics and the main window use the same chrome without duplicate components.
 - Diagnostics uses a dedicated scrollbar gutter and wider unconstrained right metadata column; mapping and dates remain readable without overlay. Verify at minimum width and maximized with a visible scrollbar and long device names.
 - Diagnostics defaults to last arrival newest; first-install date has separate sort options and unknown timestamps remain last. Search and Issues only compose with all sorts.
+
+## Diagnostics window palette
+
+The Diagnostics window imports Themes/DiagnosticsTokens.axaml into its own resources only. The lighter graphite canvas, cards, control states and muted text reuse existing shared resource keys and styles. A non-interactive one-DIP outline marks the visible client bounds. The main window remains on the default dark palette. Verify both windows when overlapped, the diagnostics dropdown popup, contrast, focus, resizing and maximized bounds on Windows; no functional behavior changes.

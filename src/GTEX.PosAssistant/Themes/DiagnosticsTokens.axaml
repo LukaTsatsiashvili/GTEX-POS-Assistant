@@ -1,0 +1,25 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Window-scoped graphite variant. Shared controls retain the same templates and semantic colors. -->
+  <SolidColorBrush x:Key="PosCanvas" Color="#292929"/>
+  <SolidColorBrush x:Key="PosSurface" Color="#343434"/>
+  <SolidColorBrush x:Key="PosInset" Color="#252525"/>
+  <SolidColorBrush x:Key="PosHover" Color="#414141"/>
+  <SolidColorBrush x:Key="PosPressed" Color="#484848"/>
+  <SolidColorBrush x:Key="PosBorder" Color="#505050"/>
+  <SolidColorBrush x:Key="PosHoverBorder" Color="#707070"/>
+  <SolidColorBrush x:Key="PosMuted" Color="#C0C0C0"/>
+  <SolidColorBrush x:Key="PosDropdownSurface" Color="#383838"/>
+  <SolidColorBrush x:Key="PosDropdownSelected" Color="#505050"/>
+  <SolidColorBrush x:Key="ComboBoxBackground" Color="#343434"/>
+  <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#414141"/>
+  <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#484848"/>
+  <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#505050"/>
+  <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#707070"/>
+  <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#383838"/>
+  <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#505050"/>
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#414141"/>
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#505050"/>
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#585858"/>
+  <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#585858"/>
+  <SolidColorBrush x:Key="PosWindowOutline" Color="#777777"/>
+</ResourceDictionary>
