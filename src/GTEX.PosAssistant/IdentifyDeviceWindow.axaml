@@ -1,0 +1,28 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:GTEX.PosAssistant.Controls" x:Class="GTEX.PosAssistant.IdentifyDeviceWindow"
+        Title="Identify device" Width="650" Height="550" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+  <ScrollViewer>
+    <StackPanel Margin="22" Spacing="12">
+      <TextBlock Text="Identify device" FontSize="21" FontWeight="SemiBold"/>
+      <TextBlock Text="Use only when the register is idle and no sale, payment or fiscal operation is in progress. Disconnect one peripheral at a time. No COM commands are sent." TextWrapping="Wrap" Classes="muted"/>
+      <TextBlock x:Name="Instructions" TextWrapping="Wrap"/>
+      <WrapPanel Orientation="Horizontal">
+        <ui:PosButton x:Name="StartButton" Content="Capture baseline" Margin="0,0,8,5"/>
+        <ui:PosButton x:Name="CaptureButton" Content="Detect removal" IsEnabled="False" Margin="0,0,8,5"/>
+      </WrapPanel>
+      <ui:PosComboBox x:Name="Candidates" IsEnabled="False" HorizontalAlignment="Stretch" AutomationProperties.Name="Detected device"/>
+      <TextBlock x:Name="Details" Classes="muted" TextWrapping="Wrap"/>
+      <TextBlock Text="Device category" Classes="muted"/>
+      <ui:PosComboBox x:Name="Category" HorizontalAlignment="Stretch" AutomationProperties.Name="Device category"/>
+      <ui:PosTextBox x:Name="Alias" Watermark="Device name (e.g. Epson TM-T20)" AutomationProperties.Name="Device name"/>
+      <ui:PosCheckBox x:Name="ModelRule" Content="Remember this specific model on other PCs" IsEnabled="False"/>
+      <TextBlock x:Name="Notice" TextWrapping="Wrap" Classes="muted"/>
+      <WrapPanel Orientation="Horizontal">
+        <ui:PosButton x:Name="SaveButton" Content="Confirm &amp; save" IsEnabled="False" Margin="0,0,8,5"/>
+        <ui:PosButton x:Name="ForgetButton" Content="Remove saved identification" IsEnabled="False" Margin="0,0,8,5"/>
+        <ui:PosButton x:Name="CancelButton" Content="Close" Margin="0,0,8,5"/>
+      </WrapPanel>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

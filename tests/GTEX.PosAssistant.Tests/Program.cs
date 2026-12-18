@@ -117,4 +117,27 @@ Check((keyboard with { DeviceClass="Mouse", HidKeyboard=false }).InterfaceLabel 
 Check(diagnosticActivity.ObservedAt(keyboard.Id).HasValue, "session observation persists beyond highlight");
 diagnosticActivity.Observe(new[]{keyboard},Array.Empty<DiagnosticDevice>(),time.AddSeconds(20));
 Check(diagnosticActivity.ObservedAt(keyboard.Id) is null, "session observation removed with node");
-Console.WriteLine("65 checks passed.");
+var generic = new IdentificationTarget(@"USB\VID_1234&PID_5678\A","USB Serial Device","COM4",new(BusDescription:"USB Serial Device",DeviceClass:"Ports"));
+var printer = new IdentificationTarget(@"USB\VID_1111&PID_2222\A","USB Serial Device","COM5",new(BusDescription:"Epson thermal printer",DeviceClass:"Ports"));
+var hidUnknown = new IdentificationTarget(@"HID\VID_1111&PID_3333\A","HID Keyboard Device",null,new(DeviceClass:"Keyboard"));
+Check(DeviceIdentification.Infer(generic).Kind==DeviceKind.SerialAdapter && DeviceIdentification.ModelKey(generic) is null,"generic bridge never maps to physical POS model");
+Check(DeviceIdentification.Infer(printer).Kind==DeviceKind.ThermalPrinter && DeviceIdentification.Infer(printer).Status==IdentificationStatus.Suggested,"explicit thermal description is suggestion");
+Check(DeviceIdentification.Infer(hidUnknown).Kind==DeviceKind.Unknown,"keyboard interface not proof of scanner or keyboard");
+Check(GuidedIdentification.Removed(new[]{generic,printer},new[]{printer}).SequenceEqual(new[]{generic}),"guided capture removal");
+Check(GuidedIdentification.Returned(new[]{generic},new[]{generic with {Port="COM9"},printer}).Single().Port=="COM9","exact instance returns with changed COM");
+Check(GuidedIdentification.Returned(new[]{generic},new[]{generic with {Id=generic.Id+"other"}}).Length==0,"no guessed match on changed ID");
+var catalogDir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+try {
+    var catalogPath=Path.Combine(catalogDir,"devices.json");
+    var catalog=new DeviceCatalog(catalogPath,"pc-a");
+    Check(!catalog.Save(generic,DeviceKind.FiscalRegister,"Fiscal",true,out _),"reject shared bridge model rule");
+    Check(catalog.Save(generic,DeviceKind.FiscalRegister,"Fiscal",false,out _),"save exact instance");
+    Check(new DeviceCatalog(catalogPath,"pc-a").Resolve(generic with {Port="COM8"}).Status==IdentificationStatus.Confirmed,"persist exact instance independently of COM number");
+    Check(new DeviceCatalog(catalogPath,"pc-b").Resolve(generic).Kind==DeviceKind.SerialAdapter,"instance mapping stays machine scoped");
+    Check(catalog.Save(printer,DeviceKind.ThermalPrinter,"Front counter",true,out _),"save explicit model rule");
+    Check(new DeviceCatalog(catalogPath,"pc-b").Resolve(printer with {Id=printer.Id+"B"}).Status==IdentificationStatus.Suggested,"portable model rule remains suggested");
+    Check(catalog.Forget(generic,out _) && catalog.Resolve(generic).Kind==DeviceKind.SerialAdapter,"forget mapping");
+    File.WriteAllText(catalogPath,"bad json");
+    Check(!new DeviceCatalog(catalogPath,"pc-a").Save(generic,DeviceKind.FiscalRegister,"Fiscal",false,out _) && File.ReadAllText(catalogPath)=="bad json","corrupt catalog is not overwritten");
+} finally { if(Directory.Exists(catalogDir)) Directory.Delete(catalogDir,true); }
+Console.WriteLine("Core checks passed.");

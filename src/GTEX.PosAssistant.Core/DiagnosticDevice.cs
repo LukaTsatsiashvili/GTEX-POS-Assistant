@@ -2,8 +2,10 @@ namespace GTEX.PosAssistant.Core;
 
 public enum DiagnosticSort { LastArrivalNewest, LastArrivalOldest, Name, IssuesFirst, FirstInstallNewest, FirstInstallOldest }
 
-public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass, string? Port, uint? ProblemCode, DateTimeOffset? LastArrival, DateTimeOffset? FirstInstall = null, bool HidKeyboard = false, PeripheralConnection? Connection = null)
+public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass, string? Port, uint? ProblemCode, DateTimeOffset? LastArrival, DateTimeOffset? FirstInstall = null, bool HidKeyboard = false, PeripheralConnection? Connection = null, HardwareMetadata? Hardware = null, DeviceIdentity? Identity = null)
 {
+    public IdentificationTarget Target => new(Id, Name, Port, Hardware);
+    public string DisplayName => Identity?.Name ?? Name;
     public string InterfaceLabel => Port?.StartsWith("LPT", StringComparison.OrdinalIgnoreCase) == true ? "LPT / Parallel" : Port is not null ? "COM / Serial" :
         HidKeyboard || (DeviceClass.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && Id.StartsWith("HID", StringComparison.OrdinalIgnoreCase)) ? "HID Keyboard" :
         DeviceClass.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) ? "Keyboard input" :
@@ -56,6 +58,8 @@ public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass
     {
         var query = rows.Where(d => (!issuesOnly || d.HasProblem) &&
             (string.IsNullOrWhiteSpace(search) || d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             d.DisplayName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             (d.Identity?.Label.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false) ||
              d.DeviceClass.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
              d.InterfaceLabel.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
              (d.Connection?.Text.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false) ||
