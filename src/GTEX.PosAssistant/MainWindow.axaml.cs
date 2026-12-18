@@ -8,7 +8,16 @@ namespace GTEX.PosAssistant;
 public partial class MainWindow : Window
 {
     private readonly WindowsPortDiscovery _discovery = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly WindowsDeviceNotifications _notifications = new();
+    private readonly RecentConnections _recent = new();
+    private UserPreferences _preferences;
+    private long _nextPoll, _settleDue = long.MaxValue;
+    private bool _maximized;
+    private double _normalWidth, _normalHeight;
+    private string? _settingsNotice;
+    private static long Clock => Environment.TickCount64;
+    private int PollMilliseconds => _notifications.Active ? 30000 : 3000;
     private PortDevice[] _snapshot = [];
     private bool _busy, _closed, _hasSnapshot;
     private readonly Queue<string> _activity = new();
@@ -19,6 +28,33 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _preferences = PreferencesStore.Load(PreferencesStore.DefaultPath, out _settingsNotice);
+        _normalWidth = _preferences.Width;
+        _normalHeight = _preferences.Height;
+        if (Screens.Primary is { } screen)
+        {
+            _normalWidth = Math.Min(_normalWidth, Math.Max(MinWidth, screen.WorkingArea.Width / screen.Scaling));
+            _normalHeight = Math.Min(_normalHeight, Math.Max(MinHeight, screen.WorkingArea.Height / screen.Scaling));
+        }
+        Width = _normalWidth;
+        Height = _normalHeight;
+        FilterBox.SelectedIndex = (int)_preferences.Filter;
+        SortBox.SelectedIndex = (int)_preferences.Sort;
+        FromDate.Text = _preferences.FromDate;
+        ToDate.Text = _preferences.ToDate;
+        AutoRefresh.IsChecked = _preferences.AutoRefresh;
+        _maximized = _preferences.Maximized;
+        if (_maximized) WindowState = WindowState.Maximized;
+        SizeChanged += (_, _) =>
+        {
+            if (WindowState == WindowState.Normal && ClientSize.Width >= MinWidth && ClientSize.Height >= MinHeight)
+            { _normalWidth = Width; _normalHeight = Height; }
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == WindowStateProperty && WindowState != WindowState.Minimized)
+                _maximized = WindowState == WindowState.Maximized;
+        };
         // Retain the native resize frame while keeping the custom chrome within visible bounds.
         ShellLayout.Margin = OffScreenMargin;
         PropertyChanged += (_, e) =>
@@ -31,12 +67,74 @@ public partial class MainWindow : Window
         FromDate.TextChanged += (_, _) => Apply();
         ToDate.TextChanged += (_, _) => Apply();
         ResetDates.Click += (_, _) => { FromDate.Text = ""; ToDate.Text = ""; };
-        DiagnosticsButton.Click += async (_, _) => await new DiagnosticsWindow().ShowDialog(this);
+        DiagnosticsButton.Click += async (_, _) =>
+        {
+            var dialog = new DiagnosticsWindow(_preferences.DiagnosticsSort);
+            await dialog.ShowDialog(this);
+            _preferences = _preferences with { DiagnosticsSort = dialog.SelectedSort };
+        };
         RefreshButton.Click += async (_, _) => await Refresh();
         ShowAllButton.Click += (_, _) => { SearchBox.Text = ""; FilterBox.SelectedIndex = (int)PortFilter.All; };
-        _timer.Tick += async (_, _) => { if (AutoRefresh.IsChecked == true) await Refresh(); };
-        Opened += async (_, _) => { await Refresh(); if (!_closed) _timer.Start(); };
-        Closed += (_, _) => { _closed = true; _timer.Stop(); };
+        AutoRefresh.IsCheckedChanged += async (_, _) =>
+        {
+            _notifications.Consume();
+            _settleDue = long.MaxValue;
+            if (AutoRefresh.IsChecked == true) { _nextPoll = Clock; await Refresh(); }
+            else { _recent.Clear(); UpdateHighlights(); }
+            UpdateMonitoringLabel();
+        };
+        _timer.Tick += async (_, _) =>
+        {
+            UpdateHighlights();
+            if (_lastFilterDate != DateOnly.FromDateTime(DateTime.Today)) Apply();
+            if (AutoRefresh.IsChecked != true || _busy || _closed) return;
+            var signal = _notifications.Consume();
+            if (signal) _settleDue = Clock + 1500;
+            var settle = Clock >= _settleDue;
+            if (settle) _settleDue = long.MaxValue;
+            if (signal || settle || Clock >= _nextPoll) await Refresh();
+        };
+        Opened += async (_, _) =>
+        {
+            _notifications.TryStart();
+            UpdateMonitoringLabel();
+            await Refresh();
+            if (!_closed) _timer.Start();
+        };
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            _timer.Stop();
+            _notifications.Dispose();
+            SavePreferences();
+        };
+    }
+
+    private void UpdateMonitoringLabel()
+    {
+        AutoRefresh.Content = AutoRefresh.IsChecked != true ? "Auto refresh (off)" :
+            _notifications.Active ? "Auto refresh (live)" : "Auto refresh (3 s)";
+        ToolTip.SetTip(AutoRefresh, _notifications.Active ? "Windows notifications; 30-second backup scan." : "Windows notifications unavailable; 3-second scanning.");
+    }
+
+    private void UpdateHighlights()
+    {
+        var now = DateTimeOffset.UtcNow;
+        foreach (var card in _cards.Values)
+            if (card.Device is { } device) card.SetRecent(_recent.IsRecent(device, now));
+    }
+
+    private void SavePreferences()
+    {
+        var next = _preferences with {
+            Filter = (PortFilter)Math.Max(0, FilterBox.SelectedIndex),
+            Sort = (PortSort)Math.Max(0, SortBox.SelectedIndex),
+            AutoRefresh = AutoRefresh.IsChecked == true,
+            Width = _normalWidth, Height = _normalHeight, Maximized = _maximized,
+            FromDate = FromDate.Text ?? "", ToDate = ToDate.Text ?? ""
+        };
+        if (!PreferencesStore.Save(PreferencesStore.DefaultPath, next, out var error))
+            System.Diagnostics.Trace.TraceWarning(error);
     }
 
     private async Task Copy(PortDevice device)
@@ -60,6 +158,7 @@ public partial class MainWindow : Window
         {
             var next = await Task.Run(_discovery.Scan);
             if (_closed) return;
+            if (_hasSnapshot) _recent.Observe(_snapshot, next, DateTimeOffset.UtcNow);
             if (_hasSnapshot)
                 foreach (var change in PortQuery.Changes(_snapshot, next))
                 {
@@ -71,9 +170,10 @@ public partial class MainWindow : Window
             _hasSnapshot = true;
             _lastScanError = null;
             if (changed || _lastFilterDate != DateOnly.FromDateTime(DateTime.Today)) Apply();
+            UpdateHighlights();
             Activity.Text = _activity.Count == 0 ? "No connection changes observed in this session." : string.Join(Environment.NewLine, _activity.Reverse());
             if (DateTime.Now >= _copyNoticeUntil)
-                Status.Text = $"Last successful scan: {DateTime.Now:HH:mm:ss}  •  Read-only";
+                Status.Text = $"Last successful scan: {DateTime.Now:HH:mm:ss}  •  Read-only" + (_settingsNotice is null ? "" : "  •  " + _settingsNotice);
         }
         catch (Exception ex)
         {
@@ -86,6 +186,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _nextPoll = Clock + PollMilliseconds;
             _busy = false;
             if (!_closed) RefreshButton.IsEnabled = true;
         }
@@ -125,6 +226,7 @@ public partial class MainWindow : Window
                 _cards.Add(device.Id, card);
             }
             if (card.Device != device) card.SetDevice(device);
+            card.SetRecent(_recent.IsRecent(device, DateTimeOffset.UtcNow));
             desired.Add(card);
         }
         // Update only changed positions; unchanged controls keep focus and expanded state.

@@ -54,4 +54,32 @@ Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.IssuesF
 Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.FirstInstallNewest).SequenceEqual(new[]{recent,older,fault}), "diagnostics latest first install");
 Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.FirstInstallOldest).SequenceEqual(new[]{older,recent,fault}), "diagnostics oldest first install");
 Check(DiagnosticDevice.Query(diagnosticRows, true, "USB", DiagnosticSort.LastArrivalNewest).SequenceEqual(new[]{fault}), "diagnostic filters compose with sorting");
-Console.WriteLine("31 checks passed.");
+var tracker = new RecentConnections();
+tracker.Observe(new[]{a}, new[]{a,c}, time);
+Check(!tracker.IsRecent(a,time) && !tracker.IsRecent(c,time), "existing and unmapped ports not recent");
+tracker.Observe(new[]{b}, new[]{b with { Present=true }}, time);
+Check(tracker.IsRecent(b with { Present=true },time.AddSeconds(11)), "new confirmed port highlight");
+Check(!tracker.IsRecent(b with { Present=true },time.AddSeconds(12)), "highlight expires");
+tracker.Observe(new[]{b with { Present=true }}, new[]{b}, time.AddSeconds(2));
+Check(!tracker.IsRecent(b with { Present=true },time.AddSeconds(3)), "removal clears highlight");
+tracker.Observe(new[]{b}, new[]{b with { Present=true }}, time.AddSeconds(4));
+Check(tracker.IsRecent(b with { Present=true },time.AddSeconds(5)), "reconnect highlights again");
+tracker.Clear();
+Check(!tracker.IsRecent(b with { Present=true },time.AddSeconds(5)), "clear highlight");
+var prefs = new UserPreferences { Filter=PortFilter.ArrivedRange, FromDate="18.12.2026", Sort=PortSort.LastArrivalOldest, AutoRefresh=false, Maximized=true, DiagnosticsSort=DiagnosticSort.Name };
+var directory = Path.Combine(Path.GetTempPath(), "gtex-tests-" + Guid.NewGuid().ToString("N"));
+try
+{
+    var path = Path.Combine(directory, "settings.json");
+    Check(PreferencesStore.Load(path,out _) == new UserPreferences(), "missing settings defaults");
+    Check(PreferencesStore.Save(path,prefs,out _), "save preferences");
+    Check(PreferencesStore.Load(path,out _) == prefs, "preferences round trip");
+    File.WriteAllText(path,"invalid json");
+    Check(PreferencesStore.Load(path,out var err) == new UserPreferences() && err is not null, "malformed settings defaults");
+    var invalid = new UserPreferences { Filter=(PortFilter)999, Sort=(PortSort)999, DiagnosticsSort=(DiagnosticSort)999, Width=-10, Height=double.NaN };
+    var normalized = invalid.Normalize();
+    Check(normalized.Filter == PortFilter.Connected && normalized.Sort == PortSort.FirstInstall && normalized.DiagnosticsSort == DiagnosticSort.LastArrivalNewest && normalized.Width == 780 && normalized.Height == 720, "invalid preferences normalized");
+    Check(new UserPreferences { Filter=PortFilter.InstalledRange, FromDate="bad" }.Normalize().Filter == PortFilter.Connected, "invalid saved date range reset");
+}
+finally { if (Directory.Exists(directory)) Directory.Delete(directory,true); }
+Console.WriteLine("43 checks passed.");

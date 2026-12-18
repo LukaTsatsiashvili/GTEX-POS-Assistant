@@ -10,9 +10,12 @@ public partial class DiagnosticsWindow : Window
     private bool _busy, _closed;
     private string? _error;
     private bool _scanned;
-    public DiagnosticsWindow()
+    public DiagnosticSort SelectedSort => (DiagnosticSort)Math.Max(0, SortBox.SelectedIndex);
+    public DiagnosticsWindow() : this(DiagnosticSort.LastArrivalNewest) { }
+    public DiagnosticsWindow(DiagnosticSort sort)
     {
         InitializeComponent();
+        SortBox.SelectedIndex = (int)sort;
         Shell.Margin = OffScreenMargin;
         PropertyChanged += (_, e) => { if (e.Property == OffScreenMarginProperty) Shell.Margin = OffScreenMargin; };
         Opened += async (_, _) => await Refresh();

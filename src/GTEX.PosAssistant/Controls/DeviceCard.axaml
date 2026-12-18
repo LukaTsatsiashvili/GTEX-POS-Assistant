@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="using:GTEX.PosAssistant.Controls" x:Class="GTEX.PosAssistant.Controls.DeviceCard">
-  <Border Classes="panel device-card" Padding="14,12">
+  <Border x:Name="CardSurface" Classes="panel device-card" Padding="14,12">
     <StackPanel Spacing="8">
       <Grid ColumnDefinitions="44,*,Auto,Auto" ColumnSpacing="12">
         <Border Background="{DynamicResource PosInset}" CornerRadius="8" Width="44" Height="44" VerticalAlignment="Center">
