@@ -1,47 +1,66 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        x:Class="GTEX.PosAssistant.MainWindow" Title="GTEX POS Assistant" Width="1100" Height="660" MinWidth="780" MinHeight="480">
-  <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="12">
-    <StackPanel>
-      <TextBlock Text="GTEX POS Assistant" FontSize="25" FontWeight="SemiBold"/>
-      <TextBlock Text="COM port discovery • Read-only Windows utility" Opacity="0.65"/>
-    </StackPanel>
-    <TextBlock x:Name="Summary" Grid.Row="1" FontSize="15"/>
-    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-      <TextBox x:Name="SearchBox" Watermark="Search device or COM port" />
-      <ComboBox x:Name="FilterBox" Grid.Column="1" SelectedIndex="0" MinWidth="145">
-        <ComboBoxItem Content="Connected / OS listed"/>
-        <ComboBoxItem Content="Installed today"/>
-        <ComboBoxItem Content="Arrived today"/>
-        <ComboBoxItem Content="All devices"/>
-        <ComboBoxItem Content="Disconnected"/>
-      </ComboBox>
-      <ComboBox x:Name="SortBox" Grid.Column="2" SelectedIndex="0" MinWidth="130">
-        <ComboBoxItem Content="First installed"/>
-        <ComboBoxItem Content="Last arrival"/>
-        <ComboBoxItem Content="COM number"/>
-        <ComboBoxItem Content="Device name"/>
-      </ComboBox>
-      <Button x:Name="RefreshButton" Grid.Column="3" Content="Refresh"/>
-      <Button x:Name="CopyButton" Grid.Column="4" Content="Copy COM" IsEnabled="False"/>
+        xmlns:ui="using:GTEX.PosAssistant.Controls"
+        x:Class="GTEX.PosAssistant.MainWindow" Title="GTEX POS Assistant" Width="1040" Height="720" MinWidth="780" MinHeight="480">
+  <Grid Margin="24,20" MaxWidth="1120" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="4">
+        <TextBlock Text="GTEX POS Assistant" FontSize="25" FontWeight="SemiBold"/>
+        <TextBlock Text="COM port discovery • Read-only Windows utility" Classes="muted"/>
+      </StackPanel>
+      <ui:PosButton x:Name="RefreshButton" Grid.Column="1" Content="Refresh" VerticalAlignment="Center"/>
     </Grid>
-    <DataGrid x:Name="PortGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
-              SelectionMode="Single" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="Port" Binding="{Binding Port}" Width="80"/>
-        <DataGridTextColumn Header="Device" Binding="{Binding Name}" Width="*"/>
-        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="155"/>
-        <DataGridTextColumn Header="First installed" Binding="{Binding FirstInstallText}" Width="155"/>
-        <DataGridTextColumn Header="Last arrival" Binding="{Binding LastArrivalText}" Width="155"/>
-        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="130"/>
-      </DataGrid.Columns>
-    </DataGrid>
-    <StackPanel Grid.Row="4" Spacing="3">
-      <TextBlock x:Name="Details" TextWrapping="Wrap" Opacity="0.8"/>
-      <TextBlock x:Name="Activity" TextWrapping="Wrap" MaxLines="3"/>
-    </StackPanel>
-    <Grid Grid.Row="5" ColumnDefinitions="*,Auto">
-      <TextBlock x:Name="Status" Text="Starting..." TextWrapping="Wrap"/>
-      <CheckBox x:Name="AutoRefresh" Grid.Column="1" Content="Auto refresh (3 s)" IsChecked="True"/>
+    <Border Grid.Row="1" Classes="panel" Padding="14,10">
+      <Grid ColumnDefinitions="*,*,*,*">
+        <StackPanel Spacing="3">
+          <TextBlock Text="Connected" Classes="muted"/>
+          <TextBlock x:Name="ConnectedCount" Text="0" FontSize="20" FontWeight="SemiBold" Classes="connected"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="3">
+          <TextBlock Text="Disconnected" Classes="muted"/>
+          <TextBlock x:Name="DisconnectedCount" Text="0" FontSize="20" FontWeight="SemiBold"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Spacing="3">
+          <TextBlock Text="Unmapped" Classes="muted"/>
+          <TextBlock x:Name="UnmappedCount" Text="0" FontSize="20" FontWeight="SemiBold"/>
+        </StackPanel>
+        <StackPanel Grid.Column="3" Spacing="3">
+          <TextBlock Text="Showing" Classes="muted"/>
+          <TextBlock x:Name="ShowingCount" Text="0" FontSize="20" FontWeight="SemiBold"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" ColumnDefinitions="*,190,155" ColumnSpacing="8">
+      <ui:PosTextBox x:Name="SearchBox" Watermark="Search device or COM port" AutomationProperties.Name="Search devices"/>
+      <ui:PosComboBox x:Name="FilterBox" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Filter devices">
+        <ui:PosMenuItem Content="Connected / OS listed"/>
+        <ui:PosMenuItem Content="Installed today"/>
+        <ui:PosMenuItem Content="Arrived today"/>
+        <ui:PosMenuItem Content="All devices"/>
+        <ui:PosMenuItem Content="Disconnected"/>
+      </ui:PosComboBox>
+      <ui:PosComboBox x:Name="SortBox" Grid.Column="2" SelectedIndex="0" AutomationProperties.Name="Sort devices">
+        <ui:PosMenuItem Content="First installed"/>
+        <ui:PosMenuItem Content="Last arrival"/>
+        <ui:PosMenuItem Content="COM number"/>
+        <ui:PosMenuItem Content="Device name"/>
+      </ui:PosComboBox>
     </Grid>
+    <Grid Grid.Row="3">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="DeviceList" Spacing="8" Margin="0,0,8,0"/>
+      </ScrollViewer>
+      <StackPanel x:Name="EmptyState" IsVisible="True" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="20">
+        <TextBlock x:Name="EmptyTitle" Text="Scanning devices…" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+        <TextBlock x:Name="EmptyHint" Text="Reading Windows device information." Classes="muted" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420"/>
+        <ui:PosButton x:Name="ShowAllButton" Content="Show all devices" IsVisible="False" HorizontalAlignment="Center"/>
+      </StackPanel>
+    </Grid>
+    <Border Grid.Row="4" Classes="panel" Padding="12,10">
+      <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" RowSpacing="5">
+        <TextBlock x:Name="Activity" Classes="muted" TextWrapping="Wrap" MaxLines="3" Grid.ColumnSpan="2"/>
+        <TextBlock x:Name="Status" Grid.Row="1" Text="Starting…" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <ui:PosCheckBox x:Name="AutoRefresh" Grid.Row="1" Grid.Column="1" Content="Auto refresh (3 s)" IsChecked="True"/>
+      </Grid>
+    </Border>
   </Grid>
 </Window>

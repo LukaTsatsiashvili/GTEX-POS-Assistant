@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using GTEX.PosAssistant.Core;
+using GTEX.PosAssistant.Controls;
 
 namespace GTEX.PosAssistant;
 
@@ -11,6 +12,9 @@ public partial class MainWindow : Window
     private PortDevice[] _snapshot = [];
     private bool _busy, _closed, _hasSnapshot;
     private readonly Queue<string> _activity = new();
+    private readonly Dictionary<string, DeviceCard> _cards = new(StringComparer.OrdinalIgnoreCase);
+    private string? _lastScanError;
+    private DateTime _copyNoticeUntil;
 
     public MainWindow()
     {
@@ -18,17 +22,23 @@ public partial class MainWindow : Window
         SearchBox.TextChanged += (_, _) => Apply();
         FilterBox.SelectionChanged += (_, _) => Apply();
         SortBox.SelectionChanged += (_, _) => Apply();
-        PortGrid.SelectionChanged += (_, _) => ShowDetails();
         RefreshButton.Click += async (_, _) => await Refresh();
-        CopyButton.Click += async (_, _) =>
-        {
-            if (PortGrid.SelectedItem is not PortDevice device || Clipboard is not { } clipboard) return;
-            try { await clipboard.SetTextAsync(device.Port); Status.Text = $"Copied {device.Port}"; }
-            catch (Exception ex) { Status.Text = $"Copy failed: {ex.Message}"; }
-        };
+        ShowAllButton.Click += (_, _) => { SearchBox.Text = ""; FilterBox.SelectedIndex = (int)PortFilter.All; };
         _timer.Tick += async (_, _) => { if (AutoRefresh.IsChecked == true) await Refresh(); };
         Opened += async (_, _) => { await Refresh(); if (!_closed) _timer.Start(); };
         Closed += (_, _) => { _closed = true; _timer.Stop(); };
+    }
+
+    private async Task Copy(PortDevice device)
+    {
+        try
+        {
+            if (Clipboard is not { } clipboard) throw new InvalidOperationException("Clipboard unavailable.");
+            await clipboard.SetTextAsync(device.Port);
+            _copyNoticeUntil = DateTime.Now.AddSeconds(5);
+            Status.Text = $"Copied {device.Port}";
+        }
+        catch (Exception ex) { Status.Text = $"Copy failed: {ex.Message}"; }
     }
 
     private async Task Refresh()
@@ -49,14 +59,20 @@ public partial class MainWindow : Window
             var changed = !_hasSnapshot || !_snapshot.OrderBy(d => d.Id).SequenceEqual(next.OrderBy(d => d.Id));
             _snapshot = next;
             _hasSnapshot = true;
-            // Reapply even if unchanged when midnight rolls over, without resetting selection unnecessarily.
+            _lastScanError = null;
             if (changed || _lastFilterDate != DateOnly.FromDateTime(DateTime.Today)) Apply();
             Activity.Text = _activity.Count == 0 ? "No connection changes observed in this session." : string.Join(Environment.NewLine, _activity.Reverse());
-            Status.Text = $"Last successful scan: {DateTime.Now:HH:mm:ss}  •  Read-only";
+            if (DateTime.Now >= _copyNoticeUntil)
+                Status.Text = $"Last successful scan: {DateTime.Now:HH:mm:ss}  •  Read-only";
         }
         catch (Exception ex)
         {
-            if (!_closed) Status.Text = $"Scan failed; previous results retained. {ex.Message}";
+            if (!_closed)
+            {
+                _lastScanError = ex.Message;
+                Status.Text = $"Scan failed; previous results retained. {ex.Message}";
+                if (!_hasSnapshot) Apply();
+            }
         }
         finally
         {
@@ -68,22 +84,47 @@ public partial class MainWindow : Window
     private DateOnly _lastFilterDate;
     private void Apply()
     {
-        var selected = (PortGrid.SelectedItem as PortDevice)?.Id;
         _lastFilterDate = DateOnly.FromDateTime(DateTime.Today);
         var filter = (PortFilter)Math.Max(0, FilterBox.SelectedIndex);
         var sort = (PortSort)Math.Max(0, SortBox.SelectedIndex);
         var rows = PortQuery.Apply(_snapshot, filter, sort, SearchBox.Text, _lastFilterDate, TimeZoneInfo.Local);
-        PortGrid.ItemsSource = rows;
-        PortGrid.SelectedItem = rows.FirstOrDefault(d => d.Id == selected);
-        Summary.Text = $"Connected: {_snapshot.Count(d => d.Present == true)}   |   Disconnected: {_snapshot.Count(d => d.Present == false)}   |   Unmapped: {_snapshot.Count(d => d.Present is null)}   |   Showing: {rows.Length}";
-        ShowDetails();
-    }
 
-    private void ShowDetails()
-    {
-        var device = PortGrid.SelectedItem as PortDevice;
-        CopyButton.IsEnabled = device is not null;
-        Details.Text = device is null ? "Select a row to view details or copy its COM number." :
-            $"Last installed: {device.LastInstallText}   |   Last removal: {device.LastRemovalText}   |   OS listed: {(device.OsListed ? "Yes" : "No")}   |   Source: {device.Source}";
+        // Retain card instances (including expanded details) across scans and filters.
+        var allIds = _snapshot.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var id in _cards.Keys.Where(id => !allIds.Contains(id)).ToArray()) _cards.Remove(id);
+        var desired = new List<DeviceCard>();
+        foreach (var device in rows)
+        {
+            if (!_cards.TryGetValue(device.Id, out var card))
+            {
+                card = new DeviceCard();
+                card.CopyRequested += async (sender, _) =>
+                {
+                    if (sender is DeviceCard { Device: { } current }) await Copy(current);
+                };
+                _cards.Add(device.Id, card);
+            }
+            if (card.Device != device) card.SetDevice(device);
+            desired.Add(card);
+        }
+        // Update only changed positions; unchanged controls keep focus and expanded state.
+        for (var i = DeviceList.Children.Count - 1; i >= 0; i--)
+            if (DeviceList.Children[i] is DeviceCard child && !desired.Contains(child)) DeviceList.Children.RemoveAt(i);
+        for (var i = 0; i < desired.Count; i++)
+        {
+            if (i < DeviceList.Children.Count && ReferenceEquals(DeviceList.Children[i], desired[i])) continue;
+            DeviceList.Children.Remove(desired[i]);
+            DeviceList.Children.Insert(i, desired[i]);
+        }
+        ConnectedCount.Text = _snapshot.Count(d => d.Present == true).ToString();
+        DisconnectedCount.Text = _snapshot.Count(d => d.Present == false).ToString();
+        UnmappedCount.Text = _snapshot.Count(d => d.Present is null).ToString();
+        ShowingCount.Text = rows.Length.ToString();
+        EmptyState.IsVisible = rows.Length == 0;
+        ShowAllButton.IsVisible = _hasSnapshot && _snapshot.Length > 0 && (filter != PortFilter.All || !string.IsNullOrWhiteSpace(SearchBox.Text));
+        EmptyTitle.Text = !_hasSnapshot ? (_lastScanError is null ? "Scanning devices…" : "Unable to scan devices") : "No matching COM devices";
+        EmptyHint.Text = !_hasSnapshot ? (_lastScanError is null ? "Reading Windows device information." : "Use Refresh to try again.") :
+            _snapshot.Length == 0 ? "Connect a serial device or check that its driver is installed." :
+            "Change the filter or search to view other devices.";
     }
 }

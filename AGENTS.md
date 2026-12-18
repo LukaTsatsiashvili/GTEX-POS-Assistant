@@ -1,0 +1,11 @@
+# GTEX POS Assistant — global development rules
+
+Applies throughout this repository, including new features and refactors.
+
+1. **Reuse shared UI components.** Inspect `src/GTEX.PosAssistant/Controls/`, `Styles/` and `Themes/` before adding UI. Use PosButton, PosComboBox, PosMenuItem (dropdown item), PosTextBox, PosCheckBox and DeviceCard where appropriate. Extend existing components with shared variants rather than copying XAML or introducing native controls with view-local visual styles. Use built-in primitives for layout and native templates inside shared components only.
+2. **Centralize design tokens.** Keep colors, brushes and Fluent state resources in Themes/DesignTokens.axaml; shared typography, sizing, focus and control variants in Styles/SharedControls.axaml. Dark mode is the default. Use consistent spacing, compact cards, clear COM numbers, and semantic connection state. Never communicate status by color alone. Maintain keyboard navigation, readable text, hover/pressed/disabled/focus states, and useful empty states. Do not add decorative dashboards or menus without an operational need.
+3. **Preserve architecture and behavior.** C#/.NET 10 + Avalonia; keep query rules in Core, Windows discovery in its service and presentation concerns in views/components. Keep reusable view state separate as complexity grows; avoid parallel implementations or unnecessary dependencies. Read current code, bindings, tests and docs before modifying behavior. Do not change approved discovery or filtering rules during visual refactors.
+4. **Read-only POS operation.** Never open COM ports for communication, modify registry/device configuration, install drivers, or change APEX configuration without an explicit approved scope. Missing dates remain unknown, historical and active devices remain distinct, and OS-listed unmapped ports are not confirmed connected. Do not commit workstation reports or identifiers.
+5. **Branches and approval.** New work branches from latest develop; use feature branches and PRs. An in-progress PR may receive requested revisions. No direct feature changes to main or develop; merge only after owner approval. Verify head/base and applicable build/tests. Report unverified hardware, visual or runtime behavior explicitly.
+
+References: README.md, docs/stage-02-05-desktop.md, docs/ui-design-system.md.
