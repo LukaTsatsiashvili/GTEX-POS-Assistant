@@ -40,6 +40,49 @@ internal sealed class WindowsPortDiscovery
         return result.ToArray();
     }
 
+    // On-demand diagnostics are separate from normal COM scanning. All reads are local.
+    public DiagnosticDevice[] ScanDiagnostics()
+    {
+        var mapped = Scan().Where(d => d.Present == true && d.Source == "Device registry")
+            .ToDictionary(d => d.Id, d => d.Port, StringComparer.OrdinalIgnoreCase);
+        var set = SetupDiGetClassDevsAll(IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, Present | 4);
+        if (set == Invalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+        var result = new List<DiagnosticDevice>();
+        try
+        {
+            for (uint i = 0; ; i++)
+            {
+                var info = new DeviceInfo { Size = (uint)Marshal.SizeOf<DeviceInfo>() };
+                if (!SetupDiEnumDeviceInfo(set, i, ref info))
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == 259) break;
+                    throw new Win32Exception(error);
+                }
+                var buffer = new StringBuilder(1024);
+                if (!SetupDiGetDeviceInstanceIdW(set, ref info, buffer, (uint)buffer.Capacity, out _))
+                    continue; // Device may have been removed during enumeration.
+                var id = buffer.ToString();
+                var cls = ReadText(set, ref info, 7) ?? "Unknown";
+                if (!DiagnosticDevice.IsCandidate(id, cls)) continue;
+                var name = ReadText(set, ref info, 12) ?? ReadText(set, ref info, 0) ?? "Unknown device";
+                uint? problem = CM_Get_DevNode_Status(out var status, out var code, info.DevInst, 0) == 0
+                    ? (status & 0x400) != 0 ? (uint?)code : 0u
+                    : null;
+                mapped.TryGetValue(id, out var port);
+                // COM registry mapping is per device node, never inferred from a composite parent.
+                result.Add(new DiagnosticDevice(id, name, cls, port, problem, ReadDate(set, ref info, 102)));
+            }
+        }
+        finally { SetupDiDestroyDeviceInfoList(set); }
+        return result.ToArray();
+    }
+
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW", ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr SetupDiGetClassDevsAll(IntPtr guid, IntPtr enumerator, IntPtr hwnd, uint flags);
+    [DllImport("cfgmgr32.dll", ExactSpelling = true)]
+    private static extern uint CM_Get_DevNode_Status(out uint status, out uint problem, uint devInst, uint flags);
+
     private static HashSet<string> ReadOsPorts()
     {
         using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM", false);

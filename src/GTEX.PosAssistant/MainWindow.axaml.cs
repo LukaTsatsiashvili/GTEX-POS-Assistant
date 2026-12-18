@@ -28,6 +28,10 @@ public partial class MainWindow : Window
         SearchBox.TextChanged += (_, _) => Apply();
         FilterBox.SelectionChanged += (_, _) => Apply();
         SortBox.SelectionChanged += (_, _) => Apply();
+        FromDate.TextChanged += (_, _) => Apply();
+        ToDate.TextChanged += (_, _) => Apply();
+        ResetDates.Click += (_, _) => { FromDate.Text = ""; ToDate.Text = ""; };
+        DiagnosticsButton.Click += async (_, _) => await new DiagnosticsWindow().ShowDialog(this);
         RefreshButton.Click += async (_, _) => await Refresh();
         ShowAllButton.Click += (_, _) => { SearchBox.Text = ""; FilterBox.SelectedIndex = (int)PortFilter.All; };
         _timer.Tick += async (_, _) => { if (AutoRefresh.IsChecked == true) await Refresh(); };
@@ -93,7 +97,17 @@ public partial class MainWindow : Window
         _lastFilterDate = DateOnly.FromDateTime(DateTime.Today);
         var filter = (PortFilter)Math.Max(0, FilterBox.SelectedIndex);
         var sort = (PortSort)Math.Max(0, SortBox.SelectedIndex);
-        var rows = PortQuery.Apply(_snapshot, filter, sort, SearchBox.Text, _lastFilterDate, TimeZoneInfo.Local);
+        var useRange = filter is PortFilter.InstalledRange or PortFilter.ArrivedRange;
+        DateRangePanel.IsVisible = useRange;
+        PortDateRange? range = null;
+        string? dateError = null;
+        if (useRange)
+        {
+            PortDateRange.TryParse(FromDate.Text, ToDate.Text, out range, out dateError);
+            DateHint.Text = dateError ?? "Inclusive dates in local time. Leave either boundary blank for an open range.";
+            DateHint.Classes.Set("warning", dateError is not null);
+        }
+        var rows = PortQuery.Apply(_snapshot, filter, sort, SearchBox.Text, _lastFilterDate, TimeZoneInfo.Local, range);
 
         // Retain card instances (including expanded details) across scans and filters.
         var allIds = _snapshot.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -128,8 +142,8 @@ public partial class MainWindow : Window
         ShowingCount.Text = rows.Length.ToString();
         EmptyState.IsVisible = rows.Length == 0;
         ShowAllButton.IsVisible = _hasSnapshot && _snapshot.Length > 0 && (filter != PortFilter.All || !string.IsNullOrWhiteSpace(SearchBox.Text));
-        EmptyTitle.Text = !_hasSnapshot ? (_lastScanError is null ? "Scanning devices…" : "Unable to scan devices") : "No matching COM devices";
-        EmptyHint.Text = !_hasSnapshot ? (_lastScanError is null ? "Reading Windows device information." : "Use Refresh to try again.") :
+        EmptyTitle.Text = useRange && dateError is not null && _hasSnapshot ? "Choose a valid date range" : !_hasSnapshot ? (_lastScanError is null ? "Scanning devices…" : "Unable to scan devices") : "No matching COM devices";
+        EmptyHint.Text = useRange && dateError is not null && _hasSnapshot ? dateError : !_hasSnapshot ? (_lastScanError is null ? "Reading Windows device information." : "Use Refresh to try again.") :
             _snapshot.Length == 0 ? "Connect a serial device or check that its driver is installed." :
             "Change the filter or search to view other devices.";
     }
