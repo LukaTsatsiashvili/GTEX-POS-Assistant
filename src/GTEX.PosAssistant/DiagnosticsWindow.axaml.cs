@@ -18,6 +18,7 @@ public partial class DiagnosticsWindow : Window
         Opened += async (_, _) => await Refresh();
         Closed += (_, _) => _closed = true;
         Search.TextChanged += (_, _) => Apply();
+        SortBox.SelectionChanged += (_, _) => Apply();
         IssuesOnly.IsCheckedChanged += (_, _) => Apply();
         RefreshButton.Click += async (_, _) => await Refresh();
     }
@@ -46,7 +47,7 @@ public partial class DiagnosticsWindow : Window
 
     private void Apply()
     {
-        var rows = DiagnosticDevice.Query(_devices, IssuesOnly.IsChecked == true, Search.Text);
+        var rows = DiagnosticDevice.Query(_devices, IssuesOnly.IsChecked == true, Search.Text, (DiagnosticSort)Math.Max(0, SortBox.SelectedIndex));
         Cards.Children.Clear();
         foreach (var device in rows) Cards.Children.Add(new DiagnosticCard(device));
         Status.Text = _error is not null ? $"Scan failed; previous results retained. {_error}" :

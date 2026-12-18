@@ -15,5 +15,6 @@ public partial class DiagnosticCard : UserControl
         Guidance.Text = device.Guidance;
         Mapping.Text = device.Mapping;
         Arrival.Text = "Last arrival: " + (device.LastArrival?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "Unknown");
+        Installed.Text = "First installed: " + (device.FirstInstall?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "Unknown");
     }
 }

@@ -43,4 +43,15 @@ Check(!d2.HasProblem && d2.Port is null && !d4.HasProblem && d3.HasProblem, "no 
 Check(DiagnosticDevice.Query(new[]{d1,d2,d3,d4},true,null).SequenceEqual(new[]{d3}), "diagnostic problem filter");
 Check(DiagnosticDevice.Query(new[]{d1,d2,d3,d4},false,"com10").SequenceEqual(new[]{d1}), "diagnostic COM search");
 Check(DiagnosticDevice.IsCandidate(@"USB\VID_X","Unknown") && DiagnosticDevice.IsCandidate("ROOT","Printer") && !DiagnosticDevice.IsCandidate("ACPI","System"), "diagnostic scope");
-Console.WriteLine("24 checks passed.");
+var recent = d1 with { FirstInstall = time, LastArrival = time };
+var older = d2 with { FirstInstall = old, LastArrival = old };
+var fault = d3 with { FirstInstall = null, LastArrival = null };
+DiagnosticDevice[] diagnosticRows = [fault, older, recent];
+Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.LastArrivalNewest).SequenceEqual(new[]{recent,older,fault}), "diagnostics latest arrival first");
+Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.LastArrivalOldest).SequenceEqual(new[]{older,recent,fault}), "diagnostics oldest arrival, unknown last");
+Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.Name).SequenceEqual(new[]{older,fault,recent}), "diagnostics name ordering");
+Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.IssuesFirst).First() == fault, "diagnostics issues first");
+Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.FirstInstallNewest).SequenceEqual(new[]{recent,older,fault}), "diagnostics latest first install");
+Check(DiagnosticDevice.Query(diagnosticRows, false, null, DiagnosticSort.FirstInstallOldest).SequenceEqual(new[]{older,recent,fault}), "diagnostics oldest first install");
+Check(DiagnosticDevice.Query(diagnosticRows, true, "USB", DiagnosticSort.LastArrivalNewest).SequenceEqual(new[]{fault}), "diagnostic filters compose with sorting");
+Console.WriteLine("31 checks passed.");

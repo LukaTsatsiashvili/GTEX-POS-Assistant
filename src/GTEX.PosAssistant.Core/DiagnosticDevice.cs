@@ -1,6 +1,8 @@
 namespace GTEX.PosAssistant.Core;
 
-public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass, string? Port, uint? ProblemCode, DateTimeOffset? LastArrival)
+public enum DiagnosticSort { LastArrivalNewest, LastArrivalOldest, Name, IssuesFirst, FirstInstallNewest, FirstInstallOldest }
+
+public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass, string? Port, uint? ProblemCode, DateTimeOffset? LastArrival, DateTimeOffset? FirstInstall = null)
 {
     public bool HasProblem => ProblemCode is > 0;
     public string Mapping => Port is null ? "No COM mapped to this node" : Port;
@@ -26,13 +28,22 @@ public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass
         id.StartsWith("FTDIBUS", StringComparison.OrdinalIgnoreCase) ||
         new[] { "Ports", "Modem", "Printer", "PrintQueue" }.Contains(deviceClass, StringComparer.OrdinalIgnoreCase);
 
-    public static DiagnosticDevice[] Query(IEnumerable<DiagnosticDevice> rows, bool issuesOnly, string? search)
+    public static DiagnosticDevice[] Query(IEnumerable<DiagnosticDevice> rows, bool issuesOnly, string? search, DiagnosticSort sort = DiagnosticSort.IssuesFirst)
     {
         var query = rows.Where(d => (!issuesOnly || d.HasProblem) &&
             (string.IsNullOrWhiteSpace(search) || d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
              d.DeviceClass.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
              (d.Port?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)));
-        return query.OrderByDescending(d => d.HasProblem).ThenByDescending(d => d.LastArrival)
-            .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase).ToArray();
+        var ordered = sort switch
+        {
+            DiagnosticSort.LastArrivalNewest => query.OrderByDescending(d => d.LastArrival),
+            DiagnosticSort.LastArrivalOldest => query.OrderBy(d => !d.LastArrival.HasValue).ThenBy(d => d.LastArrival),
+            DiagnosticSort.Name => query.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
+            DiagnosticSort.FirstInstallNewest => query.OrderByDescending(d => d.FirstInstall),
+            DiagnosticSort.FirstInstallOldest => query.OrderBy(d => !d.FirstInstall.HasValue).ThenBy(d => d.FirstInstall),
+            _ => query.OrderByDescending(d => d.HasProblem).ThenByDescending(d => d.LastArrival)
+        };
+        return ordered.ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }

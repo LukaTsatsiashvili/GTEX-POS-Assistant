@@ -71,7 +71,7 @@ internal sealed class WindowsPortDiscovery
                     : null;
                 mapped.TryGetValue(id, out var port);
                 // COM registry mapping is per device node, never inferred from a composite parent.
-                result.Add(new DiagnosticDevice(id, name, cls, port, problem, ReadDate(set, ref info, 102)));
+                result.Add(new DiagnosticDevice(id, name, cls, port, problem, ReadDate(set, ref info, 102), ReadDate(set, ref info, 101)));
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
