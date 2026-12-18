@@ -21,4 +21,10 @@
   <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#383838"/>
   <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#444444"/>
   <SolidColorBrush x:Key="ComboBoxItemBackgroundPressed" Color="#444444"/>
+  <SolidColorBrush x:Key="PosHoverBorder" Color="#555555"/>
+  <SolidColorBrush x:Key="PosSelection" Color="#39516D"/>
+  <SolidColorBrush x:Key="PosDropdownSurface" Color="#202020"/>
+  <SolidColorBrush x:Key="PosDropdownSelected" Color="#383838"/>
+  <SolidColorBrush x:Key="PosCloseHover" Color="#C42B36"/>
+  <SolidColorBrush x:Key="PosClosePressed" Color="#A3242D"/>
 </ResourceDictionary>

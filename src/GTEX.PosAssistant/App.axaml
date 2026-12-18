@@ -10,5 +10,7 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://GTEX.PosAssistant/Styles/SharedControls.axaml"/>
+    <StyleInclude Source="avares://GTEX.PosAssistant/Styles/Dropdowns.axaml"/>
+    <StyleInclude Source="avares://GTEX.PosAssistant/Styles/WindowControls.axaml"/>
   </Application.Styles>
 </Application>

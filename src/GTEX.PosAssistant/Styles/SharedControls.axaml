@@ -16,12 +16,12 @@
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
-  <Style Selector="Button.pos:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.pos:pointerover:not(:disabled):not(:pressed) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PosHover}"/>
     <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource PosMuted}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosHoverBorder}"/>
   </Style>
-  <Style Selector="Button.pos:pressed /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="Button.pos:pressed:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource PosPressed}"/>
     <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
   </Style>
@@ -85,7 +85,56 @@
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="9"/>
   </Style>
-  <Style Selector="Border.device-card:pointerover">
-    <Setter Property="BorderBrush" Value="{DynamicResource PosMuted}"/>
+  <!-- Pointer behavior is centralized; text editing retains its I-beam. -->
+  <Style Selector="Button.pos:not(:disabled)">
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="CheckBox.pos:not(:disabled)">
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button.pos:disabled">
+    <Setter Property="Cursor" Value="Arrow"/>
+  </Style>
+  <Style Selector="CheckBox.pos:disabled">
+    <Setter Property="Cursor" Value="Arrow"/>
+    <Setter Property="Opacity" Value="0.55"/>
+  </Style>
+  <Style Selector="CheckBox.pos:pointerover:not(:disabled)">
+    <Setter Property="Foreground" Value="{DynamicResource PosText}"/>
+  </Style>
+  <Style Selector="Button.pos:pointerover:focus-visible:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource PosFocus}"/>
+  </Style>
+  <Style Selector="TextBox.pos">
+    <Setter Property="Cursor" Value="Ibeam"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CaretBrush" Value="{DynamicResource PosText}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource PosSelection}"/>
+  </Style>
+  <Style Selector="TextBox.pos /template/ Border#PART_BorderElement">
+    <Setter Property="BoxShadow" Value="0 0 0 0 Transparent"/>
+  </Style>
+  <Style Selector="TextBox.pos:pointerover:not(:focus):not(:disabled) /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosHoverBorder}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="TextBox.pos:focus:not(:disabled) /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource PosSurface}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource PosFocus}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="TextBox.pos:not(:disabled) /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+  </Style>
+  <Style Selector="TextBox.pos:pointerover:not(:disabled) /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+  </Style>
+  <Style Selector="TextBox.pos:focus:not(:disabled) /template/ TextBlock#PART_Watermark">
+    <Setter Property="Foreground" Value="{DynamicResource PosMuted}"/>
+  </Style>
+  <Style Selector="TextBox.pos:disabled">
+    <Setter Property="Opacity" Value="0.55"/>
+    <Setter Property="Cursor" Value="Arrow"/>
   </Style>
 </Styles>

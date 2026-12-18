@@ -16,3 +16,10 @@ Inspired by the KiabiShip shared UI approach and approved dark device-card refer
 - Unmapped state distinct from connected; unknown date remains unknown.
 - Auto refresh does not collapse details or rebuild unchanged cards; scan failure preserves previous data.
 - Windows build and core checks in Desktop CI; human visual and physical hardware checks remain required.
+
+## Interaction and window chrome
+
+- Dropdown popup uses a 6 DIP vertical gap, padded rounded menu and shared item theme; selected item stays stable on hover. Native keyboard navigation is retained.
+- Buttons, enabled dropdowns/items and checkboxes use Hand; text fields use I-beam, disabled actions Arrow. Noninteractive card surfaces do not advertise clickability. Input hover uses a subtle border; focus remains visibly distinct.
+- PosTitleBar replaces the visible Windows title bar with a shared dark header, caption buttons and OS-managed drag area. Native frame is retained via extended client area / NoChrome; ShellLayout follows OffScreenMargin. Close hover uses semantic red.
+- Verify Windows minimize/taskbar restore, maximize/restore including double-click, close/Alt+F4, drag, edge/corner resizing, maximized bounds at different DPI and monitors. Native Windows 11 maximize-hover Snap Layouts may not be available on the custom button. Verify popup gap when opening above or below, keyboard selection and focus, disabled cursors, and hover on all shared controls.

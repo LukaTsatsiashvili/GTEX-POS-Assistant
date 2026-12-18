@@ -19,6 +19,12 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Retain the native resize frame while keeping the custom chrome within visible bounds.
+        ShellLayout.Margin = OffScreenMargin;
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == OffScreenMarginProperty) ShellLayout.Margin = OffScreenMargin;
+        };
         SearchBox.TextChanged += (_, _) => Apply();
         FilterBox.SelectionChanged += (_, _) => Apply();
         SortBox.SelectionChanged += (_, _) => Apply();

@@ -1,10 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="using:GTEX.PosAssistant.Controls"
-        x:Class="GTEX.PosAssistant.MainWindow" Title="GTEX POS Assistant" Width="1040" Height="720" MinWidth="780" MinHeight="480">
-  <Grid Margin="24,20" MaxWidth="1120" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
+        x:Class="GTEX.PosAssistant.MainWindow" Title="GTEX POS Assistant" Width="1040" Height="720" MinWidth="780" MinHeight="480"
+        WindowStartupLocation="CenterScreen" SystemDecorations="Full" ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome" ExtendClientAreaTitleBarHeightHint="0" CanResize="True">
+  <Grid x:Name="ShellLayout" RowDefinitions="Auto,*">
+    <ui:PosTitleBar/>
+  <Grid Grid.Row="1" Margin="24,20" MaxWidth="1120" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="14">
     <Grid ColumnDefinitions="*,Auto">
       <StackPanel Spacing="4">
-        <TextBlock Text="GTEX POS Assistant" FontSize="25" FontWeight="SemiBold"/>
+        <TextBlock Text="COM ports" FontSize="25" FontWeight="SemiBold"/>
         <TextBlock Text="COM port discovery • Read-only Windows utility" Classes="muted"/>
       </StackPanel>
       <ui:PosButton x:Name="RefreshButton" Grid.Column="1" Content="Refresh" VerticalAlignment="Center"/>
@@ -62,5 +66,6 @@
         <ui:PosCheckBox x:Name="AutoRefresh" Grid.Row="1" Grid.Column="1" Content="Auto refresh (3 s)" IsChecked="True"/>
       </Grid>
     </Border>
+  </Grid>
   </Grid>
 </Window>
