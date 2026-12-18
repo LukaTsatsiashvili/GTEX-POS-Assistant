@@ -18,7 +18,7 @@ public partial class DiagnosticsWindow : Window
     private string? _error;
     private long _nextPoll, _settleDue = long.MaxValue;
     private static long Clock => Environment.TickCount64;
-    private int PollMilliseconds => _notifications.Active ? 10000 : 3000;
+    private const int PollMilliseconds = 3000;
     public DiagnosticSort SelectedSort => (DiagnosticSort)Math.Max(0, SortBox.SelectedIndex);
     public bool AutomaticRefresh => AutoRefresh.IsChecked == true;
     public DiagnosticsWindow() : this(DiagnosticSort.LastArrivalNewest, true) { }
@@ -32,6 +32,7 @@ public partial class DiagnosticsWindow : Window
         Search.TextChanged += (_, _) => Apply();
         SortBox.SelectionChanged += (_, _) => Apply();
         IssuesOnly.IsCheckedChanged += (_, _) => Apply();
+        IncludeUncertain.IsCheckedChanged += (_, _) => Apply();
         RefreshButton.Click += async (_, _) => await Refresh();
         AutoRefresh.IsCheckedChanged += async (_, _) =>
         {
@@ -69,7 +70,7 @@ public partial class DiagnosticsWindow : Window
     {
         AutoRefresh.Content = !AutomaticRefresh ? "Auto refresh (off)" :
             _notifications.Active ? "Auto refresh (live)" : "Auto refresh (3 s)";
-        ToolTip.SetTip(AutoRefresh, _notifications.Active ? "Windows interface events; 10-second backup scan." : "Windows notifications unavailable; 3-second scanning.");
+        ToolTip.SetTip(AutoRefresh, _notifications.Active ? "Windows interface events; 3-second backup scan." : "Windows notifications unavailable; 3-second scanning.");
     }
 
     private void UpdateHighlights()
@@ -112,7 +113,12 @@ public partial class DiagnosticsWindow : Window
 
     private void Apply()
     {
-        var rows = DiagnosticDevice.Query(_devices, IssuesOnly.IsChecked == true, Search.Text, SelectedSort);
+        var scoped = _devices.Where(d => IncludeUncertain.IsChecked == true || d.Connection?.LikelyExternal == true ||
+            _changes.ObservedAt(d.Id).HasValue).ToArray();
+        var rows = DiagnosticDevice.Query(scoped, IssuesOnly.IsChecked == true, Search.Text, SelectedSort);
+        if (SelectedSort == DiagnosticSort.LastArrivalNewest)
+            rows = rows.OrderByDescending(d => _changes.ObservedAt(d.Id).HasValue)
+                .ThenByDescending(d => _changes.ObservedAt(d.Id)).ToArray();
         var allIds = _devices.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var id in _cards.Keys.Where(id => !allIds.Contains(id)).ToArray()) _cards.Remove(id);
         var desired = new List<DiagnosticCard>();
@@ -124,6 +130,7 @@ public partial class DiagnosticsWindow : Window
                 _cards.Add(device.Id, card);
             }
             if (card.Device != device) card.SetDevice(device);
+            card.SetObserved(_changes.ObservedAt(device.Id));
             card.SetRecent(_changes.IsRecent(device.Id, DateTimeOffset.UtcNow));
             desired.Add(card);
         }
@@ -137,7 +144,7 @@ public partial class DiagnosticsWindow : Window
         }
         Status.Text = _error is not null ? $"Scan failed; previous results retained. {_error}" :
             _busy || !_scanned ? "Scanning…" :
-            $"{rows.Length} shown / {_devices.Length} nodes • {_devices.Count(d => d.HasProblem)} problems • {_devices.Count(d => d.ProblemCode is null)} status unavailable";
+            $"{rows.Length} shown / {scoped.Length} port nodes • {scoped.Count(d => d.HasProblem)} problems • {_devices.Length - scoped.Length} built-in / uncertain hidden";
         if (_scanned && rows.Length == 0 && _error is null) Status.Text += " • No matching devices.";
     }
 }

@@ -15,12 +15,13 @@
     <Grid Grid.Row="1" Margin="20" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
       <StackPanel Spacing="5">
         <TextBlock Text="Device diagnostics" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock Text="Present USB, HID, serial, modem and printer nodes. No COM mapping does not by itself indicate a problem." Classes="muted" TextWrapping="Wrap"/>
+        <TextBlock Text="Present port-related peripherals. Windows may report several nodes for one physical device." Classes="muted" TextWrapping="Wrap"/>
+        <ui:PosCheckBox x:Name="IncludeUncertain" Content="Include built-in / uncertain connections" IsChecked="False"/>
       </StackPanel>
       <Grid Grid.Row="1" ColumnDefinitions="*,190,Auto,Auto" ColumnSpacing="8">
         <ui:PosTextBox x:Name="Search" Watermark="Search name, COM, HID or VID/PID" AutomationProperties.Name="Search diagnostic devices"/>
         <ui:PosComboBox x:Name="SortBox" Grid.Column="1" SelectedIndex="0" AutomationProperties.Name="Sort diagnostic devices">
-          <ui:PosMenuItem Content="Last arrival ↓"/>
+          <ui:PosMenuItem Content="Recent / arrival ↓"/>
           <ui:PosMenuItem Content="Last arrival ↑"/>
           <ui:PosMenuItem Content="Device name"/>
           <ui:PosMenuItem Content="Issues first"/>
