@@ -1,0 +1,47 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="GTEX.PosAssistant.MainWindow" Title="GTEX POS Assistant" Width="1100" Height="660" MinWidth="780" MinHeight="480">
+  <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,*,Auto,Auto" RowSpacing="12">
+    <StackPanel>
+      <TextBlock Text="GTEX POS Assistant" FontSize="25" FontWeight="SemiBold"/>
+      <TextBlock Text="COM port discovery • Read-only Windows utility" Opacity="0.65"/>
+    </StackPanel>
+    <TextBlock x:Name="Summary" Grid.Row="1" FontSize="15"/>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+      <TextBox x:Name="SearchBox" Watermark="Search device or COM port" />
+      <ComboBox x:Name="FilterBox" Grid.Column="1" SelectedIndex="0" MinWidth="145">
+        <ComboBoxItem Content="Connected / OS listed"/>
+        <ComboBoxItem Content="Installed today"/>
+        <ComboBoxItem Content="Arrived today"/>
+        <ComboBoxItem Content="All devices"/>
+        <ComboBoxItem Content="Disconnected"/>
+      </ComboBox>
+      <ComboBox x:Name="SortBox" Grid.Column="2" SelectedIndex="0" MinWidth="130">
+        <ComboBoxItem Content="First installed"/>
+        <ComboBoxItem Content="Last arrival"/>
+        <ComboBoxItem Content="COM number"/>
+        <ComboBoxItem Content="Device name"/>
+      </ComboBox>
+      <Button x:Name="RefreshButton" Grid.Column="3" Content="Refresh"/>
+      <Button x:Name="CopyButton" Grid.Column="4" Content="Copy COM" IsEnabled="False"/>
+    </Grid>
+    <DataGrid x:Name="PortGrid" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
+              SelectionMode="Single" CanUserSortColumns="False" GridLinesVisibility="Horizontal">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Port" Binding="{Binding Port}" Width="80"/>
+        <DataGridTextColumn Header="Device" Binding="{Binding Name}" Width="*"/>
+        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="155"/>
+        <DataGridTextColumn Header="First installed" Binding="{Binding FirstInstallText}" Width="155"/>
+        <DataGridTextColumn Header="Last arrival" Binding="{Binding LastArrivalText}" Width="155"/>
+        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="130"/>
+      </DataGrid.Columns>
+    </DataGrid>
+    <StackPanel Grid.Row="4" Spacing="3">
+      <TextBlock x:Name="Details" TextWrapping="Wrap" Opacity="0.8"/>
+      <TextBlock x:Name="Activity" TextWrapping="Wrap" MaxLines="3"/>
+    </StackPanel>
+    <Grid Grid.Row="5" ColumnDefinitions="*,Auto">
+      <TextBlock x:Name="Status" Text="Starting..." TextWrapping="Wrap"/>
+      <CheckBox x:Name="AutoRefresh" Grid.Column="1" Content="Auto refresh (3 s)" IsChecked="True"/>
+    </Grid>
+  </Grid>
+</Window>

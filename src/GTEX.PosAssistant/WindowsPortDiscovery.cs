@@ -1,0 +1,139 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using Microsoft.Win32.SafeHandles;
+using GTEX.PosAssistant.Core;
+
+namespace GTEX.PosAssistant;
+
+internal sealed class WindowsPortDiscovery
+{
+    private static readonly Guid PortsClass = new("4d36e978-e325-11ce-bfc1-08002be10318");
+    private static readonly Guid ComInterface = new("86e0d1e0-8089-11d0-9ce4-08003e301f73");
+    private static readonly Guid DateFormat = new("83da6326-97a6-4088-9453-a1923f573b29");
+    private static readonly IntPtr Invalid = new(-1);
+    private const uint Present = 2, DeviceInterface = 16;
+    private static readonly Regex ComPattern = new(@"^COM[1-9][0-9]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex NamePattern = new(@"\((COM[1-9][0-9]*)\)\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    private sealed record Raw(string Id, string Port, string Name, DateTimeOffset? First,
+        DateTimeOffset? Arrival, DateTimeOffset? Install, DateTimeOffset? Removal, string Source);
+
+    public PortDevice[] Scan()
+    {
+        var listed = ReadOsPorts();
+        // Device interface and setup-class sets overlap. Prefer the interface when available.
+        var all = new Dictionary<string, Raw>(StringComparer.OrdinalIgnoreCase);
+        var present = new Dictionary<string, Raw>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in Enumerate(PortsClass, 0).Concat(Enumerate(ComInterface, DeviceInterface)))
+            all[row.Id] = row;
+        foreach (var row in Enumerate(PortsClass, Present).Concat(Enumerate(ComInterface, Present | DeviceInterface)))
+            present[row.Id] = row;
+        foreach (var row in present.Values) all[row.Id] = row;
+        var result = all.Values.Select(r => new PortDevice(r.Id, r.Port, r.Name,
+            present.ContainsKey(r.Id), listed.Contains(r.Port), r.First, r.Arrival, r.Install, r.Removal, r.Source)).ToList();
+        var mapped = result.Where(r => r.Present == true).Select(r => r.Port).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var port in listed.Where(p => !mapped.Contains(p)))
+            result.Add(new PortDevice("os:" + port, port, "Unmapped serial port", null, true, null, null, null, null, "OS registry"));
+        return result.ToArray();
+    }
+
+    private static HashSet<string> ReadOsPorts()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DEVICEMAP\SERIALCOMM", false);
+        var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (key is not null)
+            foreach (var name in key.GetValueNames())
+                if (key.GetValue(name) is string port && ComPattern.IsMatch(port))
+                    values.Add(port.ToUpperInvariant());
+        return values;
+    }
+
+    private static IEnumerable<Raw> Enumerate(Guid guid, uint flags)
+    {
+        var set = SetupDiGetClassDevsW(ref guid, IntPtr.Zero, IntPtr.Zero, flags);
+        if (set == Invalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+        try
+        {
+            for (uint i = 0; ; i++)
+            {
+                var info = new DeviceInfo { Size = (uint)Marshal.SizeOf<DeviceInfo>() };
+                if (!SetupDiEnumDeviceInfo(set, i, ref info))
+                {
+                    int error = Marshal.GetLastWin32Error();
+                    if (error == 259) yield break;
+                    throw new Win32Exception(error);
+                }
+                var id = new StringBuilder(1024);
+                if (!SetupDiGetDeviceInstanceIdW(set, ref info, id, (uint)id.Capacity, out _))
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                var name = ReadText(set, ref info, 12) ?? ReadText(set, ref info, 0) ?? "Serial device";
+                var port = ReadPort(set, ref info);
+                string source = "Device registry";
+                if (port is null)
+                {
+                    var match = NamePattern.Match(name);
+                    if (!match.Success) continue;
+                    port = match.Groups[1].Value;
+                    source = "Friendly name hint";
+                }
+                if (!ComPattern.IsMatch(port)) continue;
+                yield return new Raw(id.ToString(), port.ToUpperInvariant(), name,
+                    ReadDate(set, ref info, 101), ReadDate(set, ref info, 102),
+                    ReadDate(set, ref info, 100), ReadDate(set, ref info, 103), source);
+            }
+        }
+        finally { SetupDiDestroyDeviceInfoList(set); }
+    }
+
+    private static string? ReadPort(IntPtr set, ref DeviceInfo info)
+    {
+        var handle = SetupDiOpenDevRegKey(set, ref info, 1, 0, 1, 1);
+        if (handle == Invalid || handle == IntPtr.Zero) return null;
+        using var safe = new SafeRegistryHandle(handle, true);
+        using var key = RegistryKey.FromHandle(safe);
+        return key.GetValue("PortName") as string;
+    }
+
+    private static string? ReadText(IntPtr set, ref DeviceInfo info, uint property)
+    {
+        var buffer = new byte[4096];
+        return SetupDiGetDeviceRegistryPropertyW(set, ref info, property, out var type, buffer, (uint)buffer.Length, out var size)
+            && type == 1 && size <= buffer.Length
+            ? Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0') : null;
+    }
+
+    private static DateTimeOffset? ReadDate(IntPtr set, ref DeviceInfo info, uint pid)
+    {
+        var key = new PropertyKey { Format = DateFormat, Id = pid };
+        var buffer = new byte[8];
+        if (!SetupDiGetDevicePropertyW(set, ref info, ref key, out var type, buffer, 8, out var size, 0)
+            || type != 0x10 || size != 8) return null;
+        var ticks = BitConverter.ToInt64(buffer);
+        if (ticks <= 0) return null;
+        try { return new DateTimeOffset(DateTime.FromFileTimeUtc(ticks)); }
+        catch (ArgumentOutOfRangeException) { return null; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DeviceInfo { public uint Size; public Guid ClassGuid; public uint DevInst; public UIntPtr Reserved; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropertyKey { public Guid Format; public uint Id; }
+
+    [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr SetupDiGetClassDevsW(ref Guid guid, IntPtr enumerator, IntPtr hwnd, uint flags);
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiEnumDeviceInfo(IntPtr set, uint index, ref DeviceInfo data);
+    [DllImport("setupapi.dll", SetLastError = true)]
+    private static extern bool SetupDiDestroyDeviceInfoList(IntPtr set);
+    [DllImport("setupapi.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool SetupDiGetDeviceInstanceIdW(IntPtr set, ref DeviceInfo data, StringBuilder id, uint size, out uint required);
+    [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern IntPtr SetupDiOpenDevRegKey(IntPtr set, ref DeviceInfo data, uint scope, uint profile, uint keyType, uint access);
+    [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern bool SetupDiGetDeviceRegistryPropertyW(IntPtr set, ref DeviceInfo data, uint property, out uint type, [Out] byte[] buffer, uint length, out uint required);
+    [DllImport("setupapi.dll", ExactSpelling = true, SetLastError = true)]
+    private static extern bool SetupDiGetDevicePropertyW(IntPtr set, ref DeviceInfo data, ref PropertyKey key, out uint type, [Out] byte[] buffer, uint size, out uint required, uint flags);
+}
