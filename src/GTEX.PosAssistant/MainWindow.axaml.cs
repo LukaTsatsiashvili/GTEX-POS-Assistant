@@ -69,9 +69,9 @@ public partial class MainWindow : Window
         ResetDates.Click += (_, _) => { FromDate.Text = ""; ToDate.Text = ""; };
         DiagnosticsButton.Click += async (_, _) =>
         {
-            var dialog = new DiagnosticsWindow(_preferences.DiagnosticsSort);
+            var dialog = new DiagnosticsWindow(_preferences.DiagnosticsSort, _preferences.DiagnosticsAutoRefresh);
             await dialog.ShowDialog(this);
-            _preferences = _preferences with { DiagnosticsSort = dialog.SelectedSort };
+            _preferences = _preferences with { DiagnosticsSort = dialog.SelectedSort, DiagnosticsAutoRefresh = dialog.AutomaticRefresh };
         };
         RefreshButton.Click += async (_, _) => await Refresh();
         ShowAllButton.Click += (_, _) => { SearchBox.Text = ""; FilterBox.SelectedIndex = (int)PortFilter.All; };
@@ -246,7 +246,7 @@ public partial class MainWindow : Window
         ShowAllButton.IsVisible = _hasSnapshot && _snapshot.Length > 0 && (filter != PortFilter.All || !string.IsNullOrWhiteSpace(SearchBox.Text));
         EmptyTitle.Text = useRange && dateError is not null && _hasSnapshot ? "Choose a valid date range" : !_hasSnapshot ? (_lastScanError is null ? "Scanning devices…" : "Unable to scan devices") : "No matching COM devices";
         EmptyHint.Text = useRange && dateError is not null && _hasSnapshot ? dateError : !_hasSnapshot ? (_lastScanError is null ? "Reading Windows device information." : "Use Refresh to try again.") :
-            _snapshot.Length == 0 ? "Connect a serial device or check that its driver is installed." :
-            "Change the filter or search to view other devices.";
+            _snapshot.Length == 0 ? "No COM ports found. Open Diagnostics to check USB/HID devices or driver issues." :
+            "Change the filter or search, or open Diagnostics to check USB/HID devices.";
     }
 }

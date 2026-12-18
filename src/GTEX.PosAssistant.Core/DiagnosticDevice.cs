@@ -2,8 +2,23 @@ namespace GTEX.PosAssistant.Core;
 
 public enum DiagnosticSort { LastArrivalNewest, LastArrivalOldest, Name, IssuesFirst, FirstInstallNewest, FirstInstallOldest }
 
-public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass, string? Port, uint? ProblemCode, DateTimeOffset? LastArrival, DateTimeOffset? FirstInstall = null)
+public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass, string? Port, uint? ProblemCode, DateTimeOffset? LastArrival, DateTimeOffset? FirstInstall = null, bool HidKeyboard = false)
 {
+    public string InterfaceLabel => Port is not null ? "COM / Serial" :
+        HidKeyboard || (DeviceClass.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) && Id.StartsWith("HID", StringComparison.OrdinalIgnoreCase)) ? "HID Keyboard" :
+        DeviceClass.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) ? "Keyboard input" :
+        Id.StartsWith("HID", StringComparison.OrdinalIgnoreCase) || DeviceClass.Equals("HIDClass", StringComparison.OrdinalIgnoreCase) ? "HID" :
+        DeviceClass.Equals("Ports", StringComparison.OrdinalIgnoreCase) || DeviceClass.Equals("Modem", StringComparison.OrdinalIgnoreCase) || Id.StartsWith("FTDIBUS", StringComparison.OrdinalIgnoreCase) ? "Serial / COM not mapped" :
+        DeviceClass.Equals("Printer", StringComparison.OrdinalIgnoreCase) || DeviceClass.Equals("PrintQueue", StringComparison.OrdinalIgnoreCase) ? "Printer" :
+        Id.StartsWith("USB", StringComparison.OrdinalIgnoreCase) ? "USB" : "Other / unknown";
+    public string? UsbIdentity
+    {
+        get
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(Id, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return match.Success ? $"VID_{match.Groups[1].Value.ToUpperInvariant()} / PID_{match.Groups[2].Value.ToUpperInvariant()}" : null;
+        }
+    }
     public bool HasProblem => ProblemCode is > 0;
     public string Mapping => Port is null ? "No COM mapped to this node" : Port;
     public string Status => ProblemCode switch
@@ -18,7 +33,9 @@ public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass
     };
     public string Guidance => HasProblem
         ? "Check this device in Device Manager and use the manufacturer-supported driver or connection mode."
-        : Port is null
+        : InterfaceLabel == "HID Keyboard"
+            ? "Windows reports a keyboard interface. A barcode scanner in keyboard mode can type without a COM port."
+            : Port is null
             ? "This node may use USB/HID or be part of a composite device. A COM port is not necessarily required."
             : "COM mapping found; this does not test communication with the peripheral.";
 
@@ -26,13 +43,15 @@ public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass
         id.StartsWith("USB", StringComparison.OrdinalIgnoreCase) ||
         id.StartsWith("HID", StringComparison.OrdinalIgnoreCase) ||
         id.StartsWith("FTDIBUS", StringComparison.OrdinalIgnoreCase) ||
-        new[] { "Ports", "Modem", "Printer", "PrintQueue" }.Contains(deviceClass, StringComparer.OrdinalIgnoreCase);
+        new[] { "Ports", "Modem", "Printer", "PrintQueue", "Keyboard", "HIDClass" }.Contains(deviceClass, StringComparer.OrdinalIgnoreCase);
 
     public static DiagnosticDevice[] Query(IEnumerable<DiagnosticDevice> rows, bool issuesOnly, string? search, DiagnosticSort sort = DiagnosticSort.IssuesFirst)
     {
         var query = rows.Where(d => (!issuesOnly || d.HasProblem) &&
             (string.IsNullOrWhiteSpace(search) || d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
              d.DeviceClass.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             d.InterfaceLabel.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             (d.UsbIdentity?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false) ||
              (d.Port?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)));
         var ordered = sort switch
         {

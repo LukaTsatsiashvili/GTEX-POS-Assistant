@@ -25,13 +25,13 @@ internal sealed class WindowsDeviceNotifications : IDisposable
     public bool Active => _handle != IntPtr.Zero;
     public WindowsDeviceNotifications() => _callback = OnNotification;
 
-    public bool TryStart()
+    public bool TryStart(bool allInterfaces = false)
     {
         if (Active) return true;
         try
         {
-            var filter = new Filter { Size = (uint)Marshal.SizeOf<Filter>(), Type = 0,
-                InterfaceClass = new Guid("86e0d1e0-8089-11d0-9ce4-08003e301f73") };
+            var filter = new Filter { Size = (uint)Marshal.SizeOf<Filter>(), Type = 0, Flags = allInterfaces ? 1u : 0u,
+                InterfaceClass = allInterfaces ? Guid.Empty : new Guid("86e0d1e0-8089-11d0-9ce4-08003e301f73") };
             if (CM_Register_Notification(ref filter, IntPtr.Zero, _callback, out var handle) != 0)
                 return false;
             _handle = handle;

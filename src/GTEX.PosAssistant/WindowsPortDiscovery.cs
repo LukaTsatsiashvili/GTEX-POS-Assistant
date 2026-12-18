@@ -71,7 +71,7 @@ internal sealed class WindowsPortDiscovery
                     : null;
                 mapped.TryGetValue(id, out var port);
                 // COM registry mapping is per device node, never inferred from a composite parent.
-                result.Add(new DiagnosticDevice(id, name, cls, port, problem, ReadDate(set, ref info, 102), ReadDate(set, ref info, 101)));
+                result.Add(new DiagnosticDevice(id, name, cls, port, problem, ReadDate(set, ref info, 102), ReadDate(set, ref info, 101), IsHidKeyboard(set, ref info)));
             }
         }
         finally { SetupDiDestroyDeviceInfoList(set); }
@@ -146,6 +146,17 @@ internal sealed class WindowsPortDiscovery
         return SetupDiGetDeviceRegistryPropertyW(set, ref info, property, out var type, buffer, (uint)buffer.Length, out var size)
             && type == 1 && size <= buffer.Length
             ? Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0') : null;
+    }
+
+    // SPDRP_HARDWAREID is REG_MULTI_SZ. Read metadata only; never open HID input handles.
+    private static bool IsHidKeyboard(IntPtr set, ref DeviceInfo info)
+    {
+        var buffer = new byte[8192];
+        if (!SetupDiGetDeviceRegistryPropertyW(set, ref info, 1, out var type, buffer, (uint)buffer.Length, out var size)
+            || type != 7 || size > buffer.Length || size % 2 != 0) return false;
+        return Encoding.Unicode.GetString(buffer, 0, (int)size).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            .Any(id => id.Equals("HID_DEVICE_SYSTEM_KEYBOARD", StringComparison.OrdinalIgnoreCase) ||
+                       id.Equals("HID_DEVICE_UP:0001_U:0006", StringComparison.OrdinalIgnoreCase));
     }
 
     private static DateTimeOffset? ReadDate(IntPtr set, ref DeviceInfo info, uint pid)

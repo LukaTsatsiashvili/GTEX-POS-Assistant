@@ -1,0 +1,9 @@
+# Live USB/HID diagnostics
+
+The main COM view retains its existing notification registration and COM-only scope. While Diagnostics is open, it separately registers for all device-interface arrival/removal notifications with CM_NOTIFY_FILTER_FLAG_ALL_INTERFACE_CLASSES (zero GUID). Notifications trigger asynchronous snapshots and a settling scan after 1.5 seconds. A 10-second reconciliation scan catches status changes and missed events; registration failure uses 3-second polling. Automatic refresh can be disabled independently and is remembered. Manual refresh always available. The dialog unregisters on close.
+
+The first successful snapshot is the baseline. Newly observed nodes, newer reported arrivals, and changed exact-node COM/interface mapping receive a 12-second highlight. Removed nodes disappear from the present-only list and are shown in the last three session activity lines. No persistent device history. Filtering/sorting is preserved and card instances reused. Very short events between snapshots may be missed.
+
+Interface labels are inferred only from Windows metadata: exact COM mapping, HID keyboard hardware IDs or keyboard class with HID enumerator, generic HID, USB, printer, serial class without mapping. USB VID/PID helps distinguish nodes but is not a unique device ID or proof of a scanner model. Composite devices may show several nodes; no matching across modes is claimed. No HID/COM handles opened, no keyboard capture, no driver/registry writes.
+
+Validate with spare scanner: open Diagnostics before connecting; unplug/replug, inspect recent card(s), search HID Keyboard or VID/PID, switch off auto refresh and use manual refresh, verify removal log, highlight expiry, and COM view unchanged. Compare against Device Manager. Check normal startup baseline and fallback status. Reference: https://learn.microsoft.com/windows/win32/api/cfgmgr32/ns-cfgmgr32-cm_notify_filter

@@ -8,6 +8,7 @@ public sealed record UserPreferences
     public PortSort Sort { get; init; } = PortSort.FirstInstall;
     public DiagnosticSort DiagnosticsSort { get; init; } = DiagnosticSort.LastArrivalNewest;
     public bool AutoRefresh { get; init; } = true;
+    public bool DiagnosticsAutoRefresh { get; init; } = true;
     public double Width { get; init; } = 1040;
     public double Height { get; init; } = 720;
     public bool Maximized { get; init; }

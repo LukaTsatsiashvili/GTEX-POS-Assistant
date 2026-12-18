@@ -82,4 +82,20 @@ try
     Check(new UserPreferences { Filter=PortFilter.InstalledRange, FromDate="bad" }.Normalize().Filter == PortFilter.Connected, "invalid saved date range reset");
 }
 finally { if (Directory.Exists(directory)) Directory.Delete(directory,true); }
-Console.WriteLine("43 checks passed.");
+var keyboard = new DiagnosticDevice(@"HID\VID_1234&PID_ABCD\1", "HID Keyboard Device", "Keyboard", null, 0, time);
+var usbParent = new DiagnosticDevice(@"USB\VID_1234&PID_ABCD\2", "USB Composite Device", "USB", null, 0, time);
+Check(keyboard.InterfaceLabel == "HID Keyboard" && !keyboard.HasProblem && keyboard.Guidance.Contains("without a COM port"), "HID keyboard without COM is not an error");
+Check(usbParent.InterfaceLabel == "USB" && usbParent.UsbIdentity == "VID_1234 / PID_ABCD", "USB identity metadata");
+Check(d1.InterfaceLabel == "COM / Serial" && d2.InterfaceLabel == "HID", "serial and generic HID distinguished");
+Check(DiagnosticDevice.Query(new[]{keyboard,usbParent,d1},false,"HID Keyboard").SequenceEqual(new[]{keyboard}), "search by interface");
+Check(DiagnosticDevice.Query(new[]{keyboard,usbParent,d1},false,"VID_1234").Length == 2, "search by USB VID");
+Check(DiagnosticDevice.IsCandidate("ROOT", "Keyboard"), "keyboard diagnostic scope");
+var diagnosticActivity = new DiagnosticActivity();
+Check(diagnosticActivity.Observe(new[]{keyboard},new[]{keyboard},time).Length == 0 && !diagnosticActivity.IsRecent(keyboard.Id,time), "unchanged diagnostics not highlighted");
+Check(diagnosticActivity.Observe(Array.Empty<DiagnosticDevice>(),new[]{keyboard},time).Single().Highlight && diagnosticActivity.IsRecent(keyboard.Id,time.AddSeconds(11)), "new HID detected and highlighted");
+Check(!diagnosticActivity.IsRecent(keyboard.Id,time.AddSeconds(12)), "diagnostic highlight expires");
+Check(!diagnosticActivity.Observe(new[]{keyboard},Array.Empty<DiagnosticDevice>(),time.AddSeconds(2)).Single().Highlight && !diagnosticActivity.IsRecent(keyboard.Id,time.AddSeconds(2)), "removed node clears highlight");
+Check(diagnosticActivity.Observe(new[]{keyboard},new[]{keyboard with { LastArrival=time.AddSeconds(3) }},time.AddSeconds(3)).Single().Highlight, "new reported arrival on same node");
+Check(diagnosticActivity.Observe(new[]{keyboard},new[]{keyboard with { Port="COM9" }},time.AddSeconds(4)).Single().Text.StartsWith("Interface changed"), "same node interface change");
+Check(new UserPreferences().DiagnosticsAutoRefresh && !(new UserPreferences { DiagnosticsAutoRefresh=false }).Normalize().DiagnosticsAutoRefresh, "diagnostics auto refresh preference");
+Console.WriteLine("56 checks passed.");
