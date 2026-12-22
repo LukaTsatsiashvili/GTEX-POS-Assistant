@@ -8,6 +8,7 @@ namespace GTEX.PosAssistant;
 public partial class MainWindow : Window
 {
     private readonly WindowsPortDiscovery _discovery = new();
+    private readonly DeviceCatalog _catalog = new(DeviceCatalog.DefaultPath);
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly WindowsDeviceNotifications _notifications = new();
     private readonly RecentConnections _recent = new();
@@ -69,10 +70,12 @@ public partial class MainWindow : Window
         ResetDates.Click += (_, _) => { FromDate.Text = ""; ToDate.Text = ""; };
         DiagnosticsButton.Click += async (_, _) =>
         {
-            var dialog = new DiagnosticsWindow(_preferences.DiagnosticsSort, _preferences.DiagnosticsAutoRefresh);
+            var dialog = new DiagnosticsWindow(_preferences.DiagnosticsSort, _preferences.DiagnosticsAutoRefresh, _catalog);
             await dialog.ShowDialog(this);
             _preferences = _preferences with { DiagnosticsSort = dialog.SelectedSort, DiagnosticsAutoRefresh = dialog.AutomaticRefresh };
+            Reclassify();
         };
+        IdentifyButton.Click += async (_, _) => await Identify(null);
         RefreshButton.Click += async (_, _) => await Refresh();
         ShowAllButton.Click += (_, _) => { SearchBox.Text = ""; FilterBox.SelectedIndex = (int)PortFilter.All; };
         AutoRefresh.IsCheckedChanged += async (_, _) =>
@@ -156,7 +159,8 @@ public partial class MainWindow : Window
         RefreshButton.IsEnabled = false;
         try
         {
-            var next = await Task.Run(_discovery.Scan);
+            var raw = await Task.Run(_discovery.Scan);
+            var next = raw.Select(d => d with { Identity = _catalog.Resolve(d.Target) }).ToArray();
             if (_closed) return;
             if (_hasSnapshot) _recent.Observe(_snapshot, next, DateTimeOffset.UtcNow);
             if (_hasSnapshot)
@@ -192,6 +196,17 @@ public partial class MainWindow : Window
         }
     }
 
+    private void Reclassify()
+    {
+        _snapshot = _snapshot.Select(d => d with { Identity = _catalog.Resolve(d.Target) }).ToArray();
+        Apply();
+    }
+    private async Task Identify(IdentificationTarget? target)
+    {
+        var dialog = new IdentifyDeviceWindow(_catalog, () => _discovery.Scan().Where(d => d.Present == true).Select(d => d.Target).ToArray(), target);
+        await dialog.ShowDialog(this);
+        if (dialog.Changed) Reclassify();
+    }
     private DateOnly _lastFilterDate;
     private void Apply()
     {
@@ -223,6 +238,7 @@ public partial class MainWindow : Window
                 {
                     if (sender is DeviceCard { Device: { } current }) await Copy(current);
                 };
+                card.IdentifyRequested += async (sender, _) => { if (sender is DeviceCard { Device: { Present: true } current }) await Identify(current.Target); };
                 _cards.Add(device.Id, card);
             }
             if (card.Device != device) card.SetDevice(device);

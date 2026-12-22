@@ -6,12 +6,20 @@ namespace GTEX.PosAssistant.Controls;
 public partial class DiagnosticCard : UserControl
 {
     public DiagnosticDevice? Device { get; private set; }
-    public DiagnosticCard() => InitializeComponent();
+    public event EventHandler? IdentifyRequested;
+    public DiagnosticCard()
+    {
+        InitializeComponent();
+        IdentifyButton.Click += (_, _) => IdentifyRequested?.Invoke(this, EventArgs.Empty);
+        DetailsButton.Click += (_, _) => HardwareDetails.IsVisible = !HardwareDetails.IsVisible;
+    }
     public DiagnosticCard(DiagnosticDevice device) : this() => SetDevice(device);
     public void SetDevice(DiagnosticDevice device)
     {
         Device = device;
-        DeviceName.Text = device.Name;
+        DeviceName.Text = device.DisplayName;
+        IdentificationLabel.Text = device.Identity?.Label + "  •  Windows: " + device.Name;
+        HardwareDetails.Text = $"Instance: {device.Id}\nVID/PID: {device.Hardware?.UsbIdentity(device.Id) ?? "Unknown"}\n{device.Hardware?.Details}\nIdentification: {device.Identity?.Evidence}";
         DeviceClass.Text = $"{device.InterfaceLabel}  •  {device.DeviceClass}" + (device.UsbIdentity is { } identity ? "  •  " + identity : "");
         ConnectionLabel.Text = device.Connection?.Text ?? "Connection type not verified";
         DeviceStatus.Text = device.Status;

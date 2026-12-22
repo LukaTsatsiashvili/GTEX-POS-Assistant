@@ -2,8 +2,10 @@ namespace GTEX.PosAssistant.Core;
 
 public sealed record PortDevice(string Id, string Port, string Name, bool? Present,
     bool OsListed, DateTimeOffset? FirstInstall, DateTimeOffset? LastArrival,
-    DateTimeOffset? LastInstall, DateTimeOffset? LastRemoval, string Source)
+    DateTimeOffset? LastInstall, DateTimeOffset? LastRemoval, string Source, HardwareMetadata? Hardware = null, DeviceIdentity? Identity = null)
 {
+    public IdentificationTarget Target => new(Id, Name, Port, Hardware);
+    public string DisplayName => Identity?.Name ?? Name;
     public string Status => Present switch { true => "Connected", false => "Disconnected", _ => "OS listed / unmapped" };
     public string FirstInstallText => Format(FirstInstall);
     public string LastArrivalText => Format(LastArrival);
@@ -33,14 +35,16 @@ public static class PortQuery
         });
         if (!string.IsNullOrWhiteSpace(search))
             rows = rows.Where(d => d.Port.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
-                d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase));
+                d.Name.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) || d.DisplayName.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||
+                (d.Identity?.Label.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (d.Hardware?.UsbIdentity(d.Id)?.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ?? false));
         static long Number(PortDevice d) => long.TryParse(d.Port.AsSpan(3), out var n) ? n : long.MaxValue;
         var ordered = sort switch {
             PortSort.FirstInstall => rows.OrderByDescending(d => d.FirstInstall).ThenBy(Number),
             PortSort.LastArrival => rows.OrderByDescending(d => d.LastArrival).ThenBy(Number),
             PortSort.FirstInstallOldest => rows.OrderBy(d => !d.FirstInstall.HasValue).ThenBy(d => d.FirstInstall).ThenBy(Number),
             PortSort.LastArrivalOldest => rows.OrderBy(d => !d.LastArrival.HasValue).ThenBy(d => d.LastArrival).ThenBy(Number),
-            PortSort.Name => rows.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ThenBy(Number),
+            PortSort.Name => rows.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(Number),
             _ => rows.OrderBy(Number).ThenBy(d => d.Port, StringComparer.OrdinalIgnoreCase)
         };
         return ordered.ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase).ToArray();

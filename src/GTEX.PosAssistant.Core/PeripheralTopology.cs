@@ -14,6 +14,12 @@ public static class PeripheralTopology
     private static bool RootHub(string id) => id.StartsWith(@"USB\ROOT_HUB", StringComparison.OrdinalIgnoreCase);
     private static bool ClassIs(PeripheralNode node, string value) => node.DeviceClass.Equals(value, StringComparison.OrdinalIgnoreCase);
     private static bool Removable(PeripheralNode node) => (node.Capabilities.GetValueOrDefault() & 4u) != 0 || node.RemovalPolicy is 2 or 3;
+    // The USB device itself, not one interface of a composite device.
+    public static bool IsPhysicalUsbDevice(string id) => id.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) &&
+        !id.Contains("&MI_", StringComparison.OrdinalIgnoreCase);
+    // Child nodes that belong to one USB device. Other buses (e.g. Bluetooth) must not inherit their adapter's name.
+    public static bool IsUsbFunction(string id) => id.StartsWith(@"USB\VID_", StringComparison.OrdinalIgnoreCase) && !IsPhysicalUsbDevice(id) ||
+        new[] { @"HID\", @"USBSTOR\", @"USBPRINT\", @"FTDIBUS\" }.Any(prefix => id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     public static PeripheralConnection? Resolve(PeripheralNode node, IReadOnlyDictionary<uint, PeripheralNode> nodes, string? port)
     {
         if (RootHub(node.Id)) return null;
