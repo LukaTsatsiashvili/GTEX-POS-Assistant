@@ -126,6 +126,17 @@ Check(DeviceIdentification.Infer(hidUnknown).Kind==DeviceKind.Unknown,"keyboard 
 Check(GuidedIdentification.Removed(new[]{generic,printer},new[]{printer}).SequenceEqual(new[]{generic}),"guided capture removal");
 Check(GuidedIdentification.Returned(new[]{generic},new[]{generic with {Port="COM9"},printer}).Single().Port=="COM9","exact instance returns with changed COM");
 Check(GuidedIdentification.Returned(new[]{generic},new[]{generic with {Id=generic.Id+"other"}}).Length==0,"no guessed match on changed ID");
+IdentificationTarget Named(string name,string? bus=null,string? product=null,string cls="Ports") => new(@"USB\VID_1&PID_2&MI_00\A",name,"COM4",new(BusDescription:bus,DeviceClass:cls,UsbProductName:product));
+Check(DeviceIdentification.Infer(generic).Name=="USB Serial Device" && DeviceIdentification.Infer(hidUnknown).Name=="HID Keyboard Device","unrecognized devices keep the Windows name");
+Check(DeviceIdentification.FriendlyName(Named("USB Serial Device (COM4)","CDC Interface","Voyager 1450g"))=="Voyager 1450g","generic name replaced by parent USB product");
+Check(DeviceIdentification.FriendlyName(Named("USB Serial Port (COM4)",null,"FT232R USB UART"))=="USB Serial Port","bridge chip is not a product name");
+Check(DeviceIdentification.FriendlyName(Named("RZ616 Bluetooth(R) Adapter","BT_FUNCTION","Wireless_Device"))=="RZ616 Bluetooth(R) Adapter","specific Windows name retained");
+Check(DeviceIdentification.FriendlyName(Named("USB Input Device","Magellan 800i"))=="Magellan 800i","own bus description fallback");
+Check(DeviceIdentification.Infer(Named("HID Keyboard Device",null,"Symbol Bar Code Scanner","Keyboard")) is { Kind:DeviceKind.BarcodeScanner, Status:IdentificationStatus.Suggested, Name:"Symbol Bar Code Scanner" },"parent product suggests scanner in keyboard mode");
+Check(PeripheralTopology.IsUsbFunction(@"HID\VID_1&PID_2\A") && PeripheralTopology.IsUsbFunction(@"USB\VID_1&PID_2&MI_00\A") && !PeripheralTopology.IsUsbFunction(@"USB\VID_1&PID_2\A") && !PeripheralTopology.IsUsbFunction(@"BTHENUM\DEV_1\A"),"product name inherited only within one USB device");
+var renamed=a with { Identity=new(DeviceKind.BarcodeScanner,IdentificationStatus.Confirmed,"Zebra","") };
+Check(PortQuery.Apply(new[]{renamed,b},PortFilter.All,PortSort.Name,null,today,TimeZoneInfo.Utc).SequenceEqual(new[]{b,renamed}),"port name sort uses displayed name");
+Check(DiagnosticDevice.Query(new[]{d1 with { Identity=renamed.Identity },d4},false,null,DiagnosticSort.Name).First()==d4 && DiagnosticDevice.Query(new[]{d1 with { Identity=new(DeviceKind.Scale,IdentificationStatus.Confirmed,"Aclas","") },d4},false,null,DiagnosticSort.Name).First().Port=="COM10","diagnostics name sort uses displayed name");
 var catalogDir=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
 try {
     var catalogPath=Path.Combine(catalogDir,"devices.json");

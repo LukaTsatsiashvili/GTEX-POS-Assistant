@@ -44,7 +44,7 @@ public static class PortQuery
             PortSort.LastArrival => rows.OrderByDescending(d => d.LastArrival).ThenBy(Number),
             PortSort.FirstInstallOldest => rows.OrderBy(d => !d.FirstInstall.HasValue).ThenBy(d => d.FirstInstall).ThenBy(Number),
             PortSort.LastArrivalOldest => rows.OrderBy(d => !d.LastArrival.HasValue).ThenBy(d => d.LastArrival).ThenBy(Number),
-            PortSort.Name => rows.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ThenBy(Number),
+            PortSort.Name => rows.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase).ThenBy(Number),
             _ => rows.OrderBy(Number).ThenBy(d => d.Port, StringComparer.OrdinalIgnoreCase)
         };
         return ordered.ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase).ToArray();

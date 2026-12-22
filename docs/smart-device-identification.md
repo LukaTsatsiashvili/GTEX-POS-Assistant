@@ -3,6 +3,7 @@
 The application remains passive: no COM opens, commands, registry writes or driver changes.
 
 - Main view and Diagnostics show the category, confidence and original Windows name. Generic adapters and keyboard interfaces are not evidence of the attached POS equipment.
+- Without a saved name, cards keep a specific Windows name. A generic one (USB Serial Device, HID Keyboard Device, bridge chips) is replaced by the product name reported by the owning USB device, or by the node itself; otherwise the Windows name stays. The COM suffix is omitted because the port is shown separately. Names are never inherited from hubs or Bluetooth adapters. Name sorting follows the displayed name.
 - Expand Details / Hardware details for instance, VID/PID, hardware IDs, manufacturer, bus description, class, container, location, parent and a USB serial candidate if Windows reports a unique physical USB instance.
 - Identify device: only on an idle register, capture the baseline, unplug one device, detect removal, reconnect to the same socket and detect return. Select the exact returned COM/node, choose a category and name, then confirm. Multiple returned nodes require manual selection. Different instance IDs are deliberately not guessed. Direct RS232 equipment can remain invisible to this method; use manual identification.
 - Set identification on an individual card to label or correct it. Only mapped present COM nodes can be edited on the main view. Remove saved identification removes the instance and matching model rule, if present.

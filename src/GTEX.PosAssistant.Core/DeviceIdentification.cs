@@ -8,9 +8,10 @@ public enum IdentificationStatus { Unknown, Suggested, Identified, Confirmed }
 
 public sealed record HardwareMetadata(string? Manufacturer = null, string? HardwareIds = null,
     string? BusDescription = null, string? DeviceClass = null, string? ContainerId = null,
-    string? LocationPaths = null, string? ParentId = null, string? SerialNumber = null)
+    string? LocationPaths = null, string? ParentId = null, string? SerialNumber = null,
+    string? UsbProductName = null)
 {
-    public string Details => $"Manufacturer: {Manufacturer ?? "Unknown"}\nBus description: {BusDescription ?? "Unknown"}\nClass: {DeviceClass ?? "Unknown"}\nHardware IDs: {HardwareIds ?? "Unknown"}\nContainer: {ContainerId ?? "Unknown"}\nLocation: {LocationPaths ?? "Unknown"}\nParent: {ParentId ?? "Unknown"}\nUSB serial: {SerialNumber ?? "Unknown"}";
+    public string Details => $"Manufacturer: {Manufacturer ?? "Unknown"}\nBus description: {BusDescription ?? "Unknown"}\nUSB product (parent): {UsbProductName ?? "Unknown"}\nClass: {DeviceClass ?? "Unknown"}\nHardware IDs: {HardwareIds ?? "Unknown"}\nContainer: {ContainerId ?? "Unknown"}\nLocation: {LocationPaths ?? "Unknown"}\nParent: {ParentId ?? "Unknown"}\nUSB serial: {SerialNumber ?? "Unknown"}";
     public string? UsbIdentity(string id)
     {
         var match = Regex.Match(id + " " + HardwareIds + " " + ParentId, @"VID_([0-9A-F]{4})&PID_([0-9A-F]{4})", RegexOptions.IgnoreCase);
@@ -48,17 +49,30 @@ public static class DeviceIdentification
         if (Has(text, @"\b(customer|pole) display\b")) return DeviceKind.CustomerDisplay;
         return DeviceKind.Unknown;
     }
+    // Names that describe a driver, interface or bridge chip rather than the product.
+    private static bool IsGenericName(string name) => name.Length < 3 || !name.Any(char.IsLetter) || Has(name,
+        @"^(unknown\b.*|serial device|communications port|composite device|usb device|usb[- ](composite|serial|input|mass storage|printing|attached scsi)\b.*|hid[- ](compliant|keyboard device|sensor collection)\b.*)$" +
+        @"|\b(uart|usb[- ]to[- ]serial|virtual com ?port|ftdi|ft232\w*|ch34\d\w*|cp210\w*|pl2303\w*)\b");
+    // Keep a specific Windows name; replace a generic one only with a product name reported by the hardware.
+    public static string FriendlyName(IdentificationTarget target)
+    {
+        var windows = Regex.Replace(target.Name, @"\s*\((COM|LPT)[1-9][0-9]*\)\s*$", "", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Trim();
+        if (windows.Length == 0) windows = Label(DeviceKind.Unknown);
+        if (!IsGenericName(windows)) return windows;
+        return new[] { target.Hardware?.UsbProductName, target.Hardware?.BusDescription }
+            .Select(name => name?.Trim()).FirstOrDefault(name => name is not null && !IsGenericName(name)) ?? windows;
+    }
     public static DeviceIdentity Infer(IdentificationTarget target)
     {
         var h = target.Hardware;
-        var description = h?.BusDescription ?? "";
-        var raw = target.Name + " " + description;
+        var name = FriendlyName(target);
+        var raw = target.Name + " " + h?.BusDescription + " " + h?.UsbProductName;
         var cls = h?.DeviceClass ?? "";
         var explicitKind = ExplicitKind(raw);
         if (explicitKind != DeviceKind.Unknown)
-            return new(explicitKind, IdentificationStatus.Suggested, Label(explicitKind), "Windows name or bus description; verify the physical device.");
+            return new(explicitKind, IdentificationStatus.Suggested, name, "Windows name or USB product description; verify the physical device.");
         if (Has(raw + " " + h?.HardwareIds, @"\b(FTDI|CH340|CH341|CP210[0-9X]?|PL2303|USB[- ]to[- ]serial|USB Serial (Port|Device))\b"))
-            return new(DeviceKind.SerialAdapter, IdentificationStatus.Suggested, Label(DeviceKind.SerialAdapter), "Serial interface only; the connected POS equipment is unknown.");
+            return new(DeviceKind.SerialAdapter, IdentificationStatus.Suggested, name, "Serial interface only; the connected POS equipment is unknown.");
         var kind = cls.ToUpperInvariant() switch
         {
             "MOUSE" => DeviceKind.Mouse, "PRINTER" or "PRINTQUEUE" => DeviceKind.Printer,
@@ -67,10 +81,10 @@ public static class DeviceIdentification
             "NET" => DeviceKind.Network, _ => DeviceKind.Unknown
         };
         if (kind != DeviceKind.Unknown)
-            return new(kind, IdentificationStatus.Identified, Label(kind), "Windows device class; not a verified POS model.");
+            return new(kind, IdentificationStatus.Identified, name, "Windows device class; not a verified POS model.");
         if (cls.Equals("Keyboard", StringComparison.OrdinalIgnoreCase) || Has(raw, @"\bHID Keyboard\b"))
-            return new(DeviceKind.Unknown, IdentificationStatus.Unknown, "Keyboard interface / unknown device", "Could be a keyboard or a scanner in keyboard mode.");
-        return new(DeviceKind.Unknown, IdentificationStatus.Unknown, Label(DeviceKind.Unknown), "No reliable evidence; use Identify device.");
+            return new(DeviceKind.Unknown, IdentificationStatus.Unknown, name, "Keyboard interface; could be a keyboard or a scanner in keyboard mode.");
+        return new(DeviceKind.Unknown, IdentificationStatus.Unknown, name, "No reliable evidence of the device type; use Identify device.");
     }
     // A portable model rule must describe actual equipment, not a shared USB bridge or a generic name.
     public static string? ModelKey(IdentificationTarget t)

@@ -13,6 +13,7 @@ internal sealed class WindowsPortDiscovery
     private static readonly Guid PortsClass = new("4d36e978-e325-11ce-bfc1-08002be10318");
     private static readonly Guid ComInterface = new("86e0d1e0-8089-11d0-9ce4-08003e301f73");
     private static readonly Guid DateFormat = new("83da6326-97a6-4088-9453-a1923f573b29");
+    private static readonly Guid BusFormat = new("540b947e-8b40-45bc-a8a2-6a0b894cbda2");
     private static readonly IntPtr Invalid = new(-1);
     private const uint Present = 2, DeviceInterface = 16;
     private static readonly Regex ComPattern = new(@"^COM[1-9][0-9]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -182,7 +183,7 @@ internal sealed class WindowsPortDiscovery
 
     private static HardwareMetadata ReadHardware(IntPtr set, ref DeviceInfo info, string id)
     {
-        var bus = ReadPropertyString(set, ref info, new Guid("540b947e-8b40-45bc-a8a2-6a0b894cbda2"), 4);
+        var bus = ReadPropertyString(set, ref info, BusFormat, 4);
         var key = new PropertyKey { Format = new Guid("8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c"), Id = 2 };
         var bytes = new byte[16];
         string? container = null;
@@ -204,7 +205,26 @@ internal sealed class WindowsPortDiscovery
             (ReadDword(set,ref info,15).GetValueOrDefault() & 0x10) != 0 && !segments[2].Contains('&'))
             serial = segments[2];
         return new(ReadText(set,ref info,11), ReadMulti(set,ref info,1), bus, ReadText(set,ref info,7),
-            container, ReadMulti(set,ref info,35), parentId, serial);
+            container, ReadMulti(set,ref info,35), parentId, serial, ReadUsbProductName(info.DevInst, id));
+    }
+    // Interface nodes often have generic names; the owning USB device reports the product string.
+    private static string? ReadUsbProductName(uint node, string id)
+    {
+        for (var depth = 0; depth < 8 && PeripheralTopology.IsUsbFunction(id); depth++)
+        {
+            if (CM_Get_Parent(out var parent, node, 0) != 0) return null;
+            var parentId = new StringBuilder(1024);
+            if (CM_Get_Device_IDW(parent, parentId, (uint)parentId.Capacity, 0) != 0) return null;
+            node = parent;
+            id = parentId.ToString();
+            if (!PeripheralTopology.IsPhysicalUsbDevice(id)) continue;
+            var key = new PropertyKey { Format = BusFormat, Id = 4 };
+            var buffer = new byte[4096];
+            var size = (uint)buffer.Length;
+            return CM_Get_DevNode_PropertyW(node, ref key, out var type, buffer, ref size, 0) == 0 &&
+                type == 18 && size <= buffer.Length && size % 2 == 0 ? Encoding.Unicode.GetString(buffer, 0, (int)size).TrimEnd('\0') : null;
+        }
+        return null;
     }
     private static string? ReadMulti(IntPtr set, ref DeviceInfo info, uint property)
     {
@@ -222,6 +242,8 @@ internal sealed class WindowsPortDiscovery
     }
     [DllImport("cfgmgr32.dll", ExactSpelling=true, CharSet=CharSet.Unicode)]
     private static extern uint CM_Get_Device_IDW(uint devInst, StringBuilder buffer, uint length, uint flags);
+    [DllImport("cfgmgr32.dll", ExactSpelling=true)]
+    private static extern uint CM_Get_DevNode_PropertyW(uint devInst, ref PropertyKey key, out uint type, [Out] byte[] buffer, ref uint size, uint flags);
 
     // SPDRP_HARDWAREID is REG_MULTI_SZ. Read metadata only; never open HID input handles.
     private static bool IsHidKeyboard(IntPtr set, ref DeviceInfo info)

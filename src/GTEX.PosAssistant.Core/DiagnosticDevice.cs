@@ -69,12 +69,12 @@ public sealed record DiagnosticDevice(string Id, string Name, string DeviceClass
         {
             DiagnosticSort.LastArrivalNewest => query.OrderByDescending(d => d.LastArrival),
             DiagnosticSort.LastArrivalOldest => query.OrderBy(d => !d.LastArrival.HasValue).ThenBy(d => d.LastArrival),
-            DiagnosticSort.Name => query.OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase),
+            DiagnosticSort.Name => query.OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase),
             DiagnosticSort.FirstInstallNewest => query.OrderByDescending(d => d.FirstInstall),
             DiagnosticSort.FirstInstallOldest => query.OrderBy(d => !d.FirstInstall.HasValue).ThenBy(d => d.FirstInstall),
             _ => query.OrderByDescending(d => d.HasProblem).ThenByDescending(d => d.LastArrival)
         };
-        return ordered.ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+        return ordered.ThenBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(d => d.Id, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 }
